@@ -4075,6 +4075,7 @@ export interface SetupIntentsListParams {
   customer_id?: string;
   /** Filtra por estados */
   status?: string[];
+  metadata?: Record<string, string>;
   /** Cantidad máxima de registros a retornar. Mínimo `1`, máximo `200`. Por defecto `10`. */
   limit?: number;
   /** Cursor de paginación. Retorna los registros posteriores al cursor. Usa el valor de `next_cursor` de una respuesta anterior. */
@@ -4620,7 +4621,8 @@ export interface SubscriptionsUpdateParams {
 export interface SubscriptionsCancelParams {
   /** Objetos a expandir en la respuesta */
   expand?: string[];
-  cancel_at?: string;
+  /** Fecha en que se cancela la suscripción. `null` revierte una cancelación programada. */
+  cancel_at?: string | null;
 }
 
 /** Parameters of `subscriptions.start`. */
@@ -4633,7 +4635,8 @@ export interface SubscriptionsStartParams {
 export interface SubscriptionsEndParams {
   /** Objetos a expandir en la respuesta */
   expand?: string[];
-  cancel_at?: string;
+  /** Fecha en que se cancela la suscripción. `null` revierte una cancelación programada. */
+  cancel_at?: string | null;
 }
 
 /** Parameters of `subscriptions.suspend`. */
@@ -4794,6 +4797,7 @@ export interface InvoicesSendParams {
 
 /** Parameters of `plans.list`. */
 export interface PlansListParams {
+  metadata?: Record<string, string>;
   /** Cantidad máxima de registros a retornar. Mínimo `1`, máximo `200`. Por defecto `10`. */
   limit?: number;
   /** Cursor de paginación. Retorna los registros posteriores al cursor. Usa el valor de `next_cursor` de una respuesta anterior. */
@@ -4923,6 +4927,7 @@ export interface ProductsUpdateParams {
 export interface TaxRatesListParams {
   /** Filtra por estado */
   active?: boolean;
+  metadata?: Record<string, string>;
   /** Cantidad máxima de registros a retornar. Mínimo `1`, máximo `200`. Por defecto `10`. */
   limit?: number;
   /** Cursor de paginación. Retorna los registros posteriores al cursor. Usa el valor de `next_cursor` de una respuesta anterior. */

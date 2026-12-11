@@ -28,8 +28,6 @@ const SCHEMA_PREFIX = '#/components/schemas/';
 const JSON_CONTENT = 'application/json';
 // The two ways the document names an API key, which is what the client holds.
 const API_KEY_SCHEMES = ['BearerAuth', 'BasicAuth'];
-// How the document marks an operation that asks for a session instead.
-const SESSION_EXTENSION = 'x-venti-session';
 const MULTIPART_CONTENT = 'multipart/form-data';
 
 // `METHOD /path` -> method name, where the path alone would give a poor or a clashing one.
@@ -221,10 +219,6 @@ const derivedName = ({ method, route, rest, isList }) => {
   return method === 'delete' ? `del${upperFirst(base)}` : base;
 };
 
-// An operation that asks for a session (the payer's in the checkout, a user's in the
-// dashboard) cannot be called with an API key, so the client has no method for it.
-const needsSession = (operation) => Boolean(operation[SESSION_EXTENSION]);
-
 // Every other operation asks for the API key or for nothing: anything else is a
 // credential the client does not know how to send, and generating on would hide it.
 const unknownSchemes = (operation, spec) => (operation.security ?? spec.security ?? [])
@@ -279,7 +273,6 @@ const collectOperations = (spec) => {
   const legacy = legacyNames();
   const seenLegacy = new Set();
   const operations = [];
-  const sessionOnly = [];
 
   const notLegacy = DROPPED.filter((key) => !legacy.has(key));
   if (notLegacy.length > 0) {
@@ -296,12 +289,6 @@ const collectOperations = (spec) => {
         continue;
       }
       const key = `${method} ${normalizedPath(route)}`;
-      if (needsSession(operation)) {
-        // Described, so not "what the document leaves out" below: a method 1.x had for it never worked.
-        seenLegacy.add(key);
-        sessionOnly.push({ method, route });
-        continue;
-      }
       const unknown = unknownSchemes(operation, spec);
       if (unknown.length > 0) {
         throw new Error(`${method.toUpperCase()} ${route} asks for ${unknown.join(', ')}, which is not a credential the client sends`);
@@ -373,7 +360,7 @@ const collectOperations = (spec) => {
   const routes = new Set(operations.map(({ method, route }) => `${method.toUpperCase()} ${route}`));
   const unused = Object.keys(OVERRIDES).filter((key) => !routes.has(key));
   if (unused.length > 0) {
-    throw new Error(`OVERRIDES names operations the client has no method for (not in the document, or they ask for a session): ${unused.join(', ')}`);
+    throw new Error(`OVERRIDES names operations the client has no method for (not in the document): ${unused.join(', ')}`);
   }
 
   const taken = new Set();
@@ -384,7 +371,7 @@ const collectOperations = (spec) => {
     }
     taken.add(id);
   }
-  return { operations, sessionOnly };
+  return operations;
 };
 
 /**
@@ -568,10 +555,9 @@ ${[...byResource.keys()].map((resource) => `  readonly ${propertyName(resource)}
 };
 
 export const generate = (spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))) => {
-  const { operations, sessionOnly } = collectOperations(spec);
+  const operations = collectOperations(spec);
   return {
     operations,
-    sessionOnly,
     files: {
       'types.ts': renderTypes(spec, operations),
       'resources.ts': renderResources(spec, operations),

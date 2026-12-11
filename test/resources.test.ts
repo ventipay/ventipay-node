@@ -11,7 +11,7 @@ import { scriptedFetch } from './helpers.ts';
 interface LegacyMethod { name: string; method: string; path: string }
 interface LegacyResource { name: string; methods: LegacyMethod[] }
 
-const { files, operations, sessionOnly } = generate();
+const { files, operations } = generate();
 
 // The two methods of 1.x that 2.x leaves behind: both ask for the payer's session
 // in their wallet, which an API key is not, so neither ever worked.
@@ -41,12 +41,6 @@ test('every resource and method of 1.x is still there, under the same name, but 
     .map((method) => `${resource.name}.${method.name}`));
 
   assert.deepEqual(missing, DROPPED);
-});
-
-test('an operation that asks for a session has no method', () => {
-  for (const { method, route } of sessionOnly) {
-    assert.ok(!operations.some((operation) => operation.method === method && operation.route === route), `${method} ${route}`);
-  }
 });
 
 test('the one 1.x method the document does not describe is still there, untyped', () => {
@@ -124,6 +118,14 @@ test('a delete sends in the body what the API reads from the body', async () => 
   await venti.webhooks.del('wh_1');
   assert.equal(sent[1]?.url, 'https://api.ventipay.com/v1/webhooks/wh_1');
   assert.equal(sent[1].body, undefined);
+});
+
+test('a null the API gives a meaning to is sent, not left out: it reverts a scheduled cancellation', async () => {
+  const { venti, sent } = client({ body: { id: 'sub_1', object: 'subscription' } });
+
+  await venti.subscriptions.cancel('sub_1', { cancel_at: null });
+
+  assert.deepEqual(sent[0]?.body, { cancel_at: null });
 });
 
 test('an upload goes as the form it is, for fetch to write as multipart', async () => {

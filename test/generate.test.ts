@@ -10,7 +10,6 @@ import { generate } from '../scripts/generate.mjs';
  * wrong parameters, or one that sends them to the wrong place.
  */
 interface Operation {
-  'x-venti-session'?: string;
   parameters?: Record<string, unknown>[];
   requestBody?: unknown;
   responses: Record<string, unknown>;
@@ -109,23 +108,6 @@ test('a body the generator would not send, or would send wrong, stops the genera
   assert.throws(() => generateWith((spec) => {
     operationOf(spec, '/subscriptions/{id}', 'delete').requestBody = jsonBody({ type: 'object', properties: { expand: { type: 'array' } } });
   }), /expand both in the query and in the body/);
-});
-
-test('the 1.x methods that asked for a session stay out whether or not the document describes them', () => {
-  const marked = generateWith(() => { /* unchanged */ });
-  const unmarked = generateWith((spec) => {
-    for (const item of Object.values(spec.paths)) {
-      for (const [method, operation] of Object.entries(item)) {
-        if (!Array.isArray(operation) && operation['x-venti-session']) {
-          // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the document without the operation
-          delete item[method];
-        }
-      }
-    }
-  });
-
-  assert.equal(unmarked.sessionOnly.length, 0);
-  assert.deepEqual(unmarked.files, marked.files);
 });
 
 test('a name that no longer has an operation, or that two operations would share, stops the generation', () => {

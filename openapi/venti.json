@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Venti API",
-    "description": "Contrato completo de la API pública de Venti: las solicitudes documentadas por dominio en `openapi/` más la respuesta de cada operación.",
+    "description": "Contrato de la API pública de Venti: cada operación que una integración puede llamar, con su solicitud y su respuesta.",
     "version": "1"
   },
   "servers": [
@@ -49,10 +49,6 @@
       "description": "Una `BankAccount` representa una cuenta bancaria del comercio para recibir liquidaciones."
     },
     {
-      "name": "Capital",
-      "description": "Una `CapitalOffer` es una oferta de financiamiento de Venti Capital para el comercio: un monto en cuotas mensuales que se paga reteniendo un porcentaje de cada venta. Al aceptarla, el monto se acredita en el balance y sale en la siguiente liquidación."
-    },
-    {
       "name": "Programs",
       "description": "Un `Program` define las reglas de las cuentas que un comercio otorga a sus clientes: límites, ciclo de facturación y pago mínimo."
     },
@@ -67,10 +63,6 @@
     {
       "name": "Statements",
       "description": "Un `Statement` es el cierre de un ciclo de facturación de una cuenta, con su total a pagar, pago mínimo, fecha de vencimiento y su checkout de pago (`repayment_checkout_id`). Puede pagarse en uno o más pagos parciales: `paid_amount` acumula lo abonado y `remaining_due` es lo que falta."
-    },
-    {
-      "name": "Checkout",
-      "description": "Flujo de pago con cuenta dentro del checkout de Venti. Estos endpoints se autentican con la sesión del cliente en el checkout (no con API keys): listar cuentas elegibles, iniciar el pago (reserva el cupo y envía el código de verificación al email del cliente) y autorizarlo con ese código."
     },
     {
       "name": "Loans",
@@ -1538,290 +1530,6 @@
         }
       }
     },
-    "/capital_offers": {
-      "get": {
-        "summary": "Listar",
-        "description": "Devuelve una lista de objetos `CapitalOffer` del comercio. `maximum_amount` y `minimum_amount` delimitan cuánto puede tomar el comercio; `amount` es el máximo mientras la oferta está `pending` y el monto elegido una vez aceptada. Los registros se devuelven en orden y los más recientes aparecen primero. Requiere la funcionalidad Venti Capital habilitada para el comercio y el rol de administrador del comercio. Autenticación: sesión de un usuario del comercio en el dashboard de Venti (no acepta API keys).",
-        "operationId": "capital-offers-list",
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "user",
-        "tags": [
-          "Capital"
-        ],
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "description": "Filtra por estado.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "repaying",
-                "repaid",
-                "declined",
-                "expired",
-                "canceled"
-              ]
-            }
-          },
-          {
-            "name": "expand",
-            "in": "query",
-            "description": "Objetos a expandir: `installments` (las cuotas, una vez aceptada), `merchant`.",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Cantidad máxima de registros a retornar. Mínimo `1`, máximo `200`. Por defecto `10`.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 10
-            }
-          },
-          {
-            "name": "starting_after",
-            "in": "query",
-            "description": "Cursor de paginación. Retorna los registros posteriores al cursor. Usa el valor de `next_cursor` de una respuesta anterior.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ending_before",
-            "in": "query",
-            "description": "Cursor de paginación. Retorna los registros anteriores al cursor. Usa el valor de `previous_cursor` de una respuesta anterior.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapitalOfferList"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/capital_offers/{id}": {
-      "get": {
-        "summary": "Obtener",
-        "description": "Recupera los detalles de un objeto `CapitalOffer`. Mientras está `pending` incluye `installments_preview`, el calendario que tendría si se aceptara hoy. Solo usuarios con permiso de administrador del comercio. Autenticación: sesión de un usuario del comercio en el dashboard de Venti (no acepta API keys).",
-        "operationId": "capital-offers-get",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          },
-          {
-            "name": "expand",
-            "in": "query",
-            "description": "Objetos a expandir: `installments` (las cuotas, una vez aceptada), `merchant`.",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "user",
-        "tags": [
-          "Capital"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapitalOffer"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/capital_offers/{id}/accept": {
-      "post": {
-        "summary": "Aceptar",
-        "description": "Acepta una oferta `pending` por `amount` (el máximo si se omite): crea las cuotas ancladas en la fecha de hoy, acredita el monto en el balance del comercio como `capital_disbursement` y registra en `terms_version` la versión de los términos y condiciones vigente. Solo usuarios con permiso de administrador del comercio. Autenticación: sesión de un usuario del comercio en el dashboard de Venti (no acepta API keys).",
-        "operationId": "capital-offers-accept",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "amount": {
-                    "type": "integer",
-                    "description": "Monto a financiar, entre `minimum_amount` y `maximum_amount` en múltiplos de 10.000. Por defecto `maximum_amount`."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "user",
-        "tags": [
-          "Capital"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapitalOffer"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/capital_offers/{id}/decline": {
-      "post": {
-        "summary": "Rechazar",
-        "description": "Rechaza una oferta `pending`. Autenticación: sesión de un usuario del comercio en el dashboard de Venti (no acepta API keys).",
-        "operationId": "capital-offers-decline",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "user",
-        "tags": [
-          "Capital"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapitalOffer"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/capital_offers/{id}/preview": {
-      "post": {
-        "summary": "Simular",
-        "description": "Calcula el calendario que tendría una oferta `pending` si se aceptara hoy por `amount`: cuota mensual, interés total, total a pagar y las cuotas. No persiste nada. Solo usuarios con permiso de administrador del comercio. Autenticación: sesión de un usuario del comercio en el dashboard de Venti (no acepta API keys).",
-        "operationId": "capital-offers-preview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount"
-                ],
-                "properties": {
-                  "amount": {
-                    "type": "integer",
-                    "description": "Monto a simular, entre `minimum_amount` y `maximum_amount` en múltiplos de 10.000."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "user",
-        "tags": [
-          "Capital"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapitalOfferPreview"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/bank_accounts": {
       "get": {
         "summary": "Listar",
@@ -2028,222 +1736,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BankAccount"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/checkouts/{id}/financial_accounts": {
-      "get": {
-        "summary": "Listar cuentas elegibles",
-        "description": "Devuelve las cuentas con las que el cliente autenticado puede pagar este checkout: cuentas activas del comercio emisor, en la misma moneda y con disponible suficiente. Una lista vacía incluye `reasons` explicando por qué (`not_enabled`, `no_account`, `account_frozen`, `insufficient_funds`, `currency_mismatch`, `repayment_checkout`). Un checkout de estado de cuenta nunca es elegible. Autenticación: sesión del cliente en el checkout.",
-        "operationId": "checkouts-financial-accounts-list",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del checkout",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Checkout"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutFinancialAccountList"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/checkouts/{id}/financial_accounts/initialize": {
-      "post": {
-        "summary": "Iniciar pago con cuenta",
-        "description": "Reserva el monto del checkout en la cuenta (crea un `AccountHold` con expiración) y envía un código de verificación al email del titular. Devuelve el hold (`hold.id`) y los datos de la verificación (email enmascarado, expiración). Autenticación: sesión del cliente en el checkout.",
-        "operationId": "checkouts-financial-accounts-initialize",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del checkout",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "financial_account_id": {
-                    "type": "string",
-                    "description": "Cuenta a usar. Opcional cuando el cliente tiene una sola cuenta elegible."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Checkout"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutFinancialAccountHold"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/checkouts/{id}/financial_accounts/verification_code": {
-      "post": {
-        "summary": "Reenviar código",
-        "description": "Reenvía el código de verificación del pago al email del titular (con límite de frecuencia). Autenticación: sesión del cliente en el checkout.",
-        "operationId": "checkouts-financial-accounts-verification-code",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del checkout",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "hold_id"
-                ],
-                "properties": {
-                  "hold_id": {
-                    "type": "string",
-                    "description": "ID del hold devuelto por `initialize`."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Checkout"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutFinancialAccountVerificationCode"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/checkouts/{id}/financial_accounts/authorize": {
-      "post": {
-        "summary": "Autorizar pago con cuenta",
-        "description": "Valida el código de verificación, captura el hold como un movimiento `purchase` en el libro mayor y marca el checkout como pagado (`successful_object: \"account_entry\"`, `account_entry_id`). No se crea ningún `Payment`: la venta es contra el crédito del comercio y no genera abonos a su balance. Autenticación: sesión del cliente en el checkout + reCAPTCHA.",
-        "operationId": "checkouts-financial-accounts-authorize",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del checkout",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "hold_id",
-                  "verification_code"
-                ],
-                "properties": {
-                  "hold_id": {
-                    "type": "string",
-                    "description": "ID del hold devuelto por `initialize`."
-                  },
-                  "verification_code": {
-                    "type": "string",
-                    "description": "Código de 6 dígitos enviado al email del titular."
-                  },
-                  "custom_fields_data": {
-                    "type": "object",
-                    "description": "Valores de los campos personalizados del checkout, si el comercio los exige."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Checkout"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutPublic"
                 }
               }
             }
@@ -2853,63 +2345,6 @@
         }
       }
     },
-    "/financial_accounts/{id}/repayment_checkouts": {
-      "post": {
-        "summary": "Crear checkout de abono",
-        "description": "Crea un checkout para abonar a la cuenta en cualquier momento del ciclo (prepago), por un monto entre 1 y la deuda vigente (`-posted_balance`). Al pagarse, el abono se aplica primero a los estados de cuenta impagos (del más antiguo al más reciente) y el remanente reduce el saldo del ciclo en curso. Solo puede existir un checkout de abono activo por cuenta: crear uno nuevo cancela el anterior impago. Autenticación: sesión del cliente en su billetera Venti.",
-        "operationId": "financial_accounts-repayment-checkouts-create",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount"
-                ],
-                "properties": {
-                  "amount": {
-                    "type": "integer",
-                    "description": "Monto a abonar en unidades menores. Entre 1 y la deuda vigente de la cuenta."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Financial Accounts"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutPublic"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/account_entries": {
       "get": {
         "summary": "Listar",
@@ -3121,63 +2556,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Statement"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/statements/{id}/repayment_checkouts": {
-      "post": {
-        "summary": "Crear checkout de pago",
-        "description": "Crea un checkout para pagar un estado de cuenta `closed` u `overdue` por el monto que el cliente elija: como mínimo lo que falte del pago mínimo (`minimum_due - paid_amount`, o cualquier monto si el mínimo ya fue cubierto) y como máximo lo restante (`remaining_due`). Solo puede existir un checkout de pago activo por estado de cuenta: crear uno nuevo cancela el anterior impago. Autenticación: sesión del cliente en su billetera Venti.",
-        "operationId": "statements-repayment-checkouts-create",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount"
-                ],
-                "properties": {
-                  "amount": {
-                    "type": "integer",
-                    "description": "Monto a pagar en unidades menores, dentro de los límites del estado de cuenta."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Statements"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutPublic"
                 }
               }
             }
@@ -4023,117 +3401,6 @@
         }
       }
     },
-    "/installments/authorize": {
-      "post": {
-        "summary": "Pagar cuotas en lote",
-        "description": "Autoriza (paga) varias cuotas pendientes del cliente autenticado en una sola llamada, en orden cronológico. Las cuotas que no se logran cobrar conservan su estado; devuelve la lista de cuotas actualizada. Autenticación: sesión del cliente en su billetera Venti (no acepta API keys).",
-        "operationId": "installments-authorize-batch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "description": "IDs de las cuotas a pagar. Si se omite, se intentan todas las cuotas pendientes del cliente.",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "payment_method_id": {
-                    "type": "string",
-                    "description": "ID del método de pago del cliente. Si se omite, se usa el método de pago por defecto de cada préstamo."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Customer Flow"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstallmentList"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
-    "/installments/{id}/intent/start": {
-      "post": {
-        "summary": "Iniciar pago de una cuota (métodos asíncronos)",
-        "description": "Inicia el pago de una cuota `open` o `past_due` con un medio de pago asíncrono (Webpay, transferencia bancaria, etc.). Devuelve la información necesaria para redirigir al cliente a completar el pago. Si la cuota está atrasada, el monto incluye los cargos por atraso vigentes. Autenticación: sesión del cliente (no acepta API keys).",
-        "operationId": "installments-intent-start",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "payment_method_type"
-                ],
-                "properties": {
-                  "payment_method_type": {
-                    "type": "string",
-                    "description": "Tipo de medio de pago asíncrono con el que se pagará la cuota (por ejemplo, `transbank_webpay`)."
-                  },
-                  "custom_fields_data": {
-                    "type": "object",
-                    "description": "Datos adicionales requeridos por algunos medios de pago."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Customer Flow"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InstallmentIntent"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
-      }
-    },
     "/banks": {
       "get": {
         "summary": "Listar",
@@ -4393,43 +3660,6 @@
             "$ref": "#/components/responses/Error"
           }
         }
-      },
-      "delete": {
-        "summary": "Eliminar",
-        "description": "Elimina un objeto `PaymentMethod`. Autenticación: sesión del cliente (no acepta API keys).",
-        "operationId": "payment_methods-delete",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID del objeto",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "deprecated": false,
-        "security": [],
-        "x-venti-session": "customer",
-        "tags": [
-          "Payment Methods"
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta exitosa.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentMethod"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        }
       }
     },
     "/setup_intents": {
@@ -4542,6 +3772,18 @@
             "schema": {
               "type": "array",
               "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "metadata",
+            "in": "query",
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
                 "type": "string"
               }
             }
@@ -7725,8 +6967,12 @@
                 "type": "object",
                 "properties": {
                   "cancel_at": {
-                    "type": "string",
-                    "format": "date"
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Fecha en que se cancela la suscripción. `null` revierte una cancelación programada."
                   }
                 }
               }
@@ -7846,8 +7092,12 @@
                 "type": "object",
                 "properties": {
                   "cancel_at": {
-                    "type": "string",
-                    "format": "date"
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Fecha en que se cancela la suscripción. `null` revierte una cancelación programada."
                   }
                 }
               }
@@ -8851,6 +8101,18 @@
         ],
         "parameters": [
           {
+            "name": "metadata",
+            "in": "query",
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "Cantidad máxima de registros a retornar. Mínimo `1`, máximo `200`. Por defecto `10`.",
@@ -9706,6 +8968,18 @@
             "description": "Filtra por estado",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "metadata",
+            "in": "query",
+            "style": "deepObject",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
             }
           },
           {
@@ -11535,109 +10809,6 @@
           }
         }
       },
-      "CapitalOfferList": {
-        "type": "object",
-        "required": [
-          "object",
-          "has_more",
-          "data"
-        ],
-        "properties": {
-          "object": {
-            "type": "string",
-            "const": "list"
-          },
-          "has_more": {
-            "type": "boolean"
-          },
-          "has_previous": {
-            "type": "boolean"
-          },
-          "next_cursor": {
-            "type": "string"
-          },
-          "previous_cursor": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CapitalOffer"
-            }
-          }
-        }
-      },
-      "CapitalOfferPreview": {
-        "description": "Simulación de una oferta de capital para un monto dado, con su calendario de cuotas.",
-        "type": "object",
-        "properties": {
-          "object": {
-            "const": "capital_offer_preview",
-            "type": "string"
-          },
-          "amount": {
-            "type": "integer"
-          },
-          "installment_amount": {
-            "type": "integer"
-          },
-          "total_interest": {
-            "type": "integer"
-          },
-          "total_amount": {
-            "type": "integer"
-          },
-          "exceeds_legal_rate": {
-            "type": "boolean"
-          },
-          "installments": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "properties": {
-                "number": {
-                  "type": "integer"
-                },
-                "period_started_at": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "due_at": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "amount": {
-                  "type": "integer"
-                },
-                "principal_amount": {
-                  "type": "integer"
-                },
-                "interest_amount": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "number",
-                "period_started_at",
-                "due_at",
-                "amount",
-                "principal_amount",
-                "interest_amount"
-              ]
-            }
-          }
-        },
-        "required": [
-          "object",
-          "amount",
-          "installment_amount",
-          "total_interest",
-          "total_amount",
-          "exceeds_legal_rate",
-          "installments"
-        ]
-      },
       "Charge": {
         "description": "Un `Charge` es el intento de cobro a un método de pago que respalda a un `Payment` o a una cuota. Solo se documentan los atributos que lo identifican.",
         "type": "object",
@@ -12262,166 +11433,6 @@
             "description": "Objeto `PaymentMethod` relacionado."
           }
         }
-      },
-      "CheckoutFinancialAccountHold": {
-        "description": "Reserva de cupo creada al iniciar el pago con una cuenta y la verificación enviada al cliente.",
-        "type": "object",
-        "properties": {
-          "hold": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "object": {
-                "const": "account_hold",
-                "type": "string"
-              },
-              "amount": {
-                "type": "integer"
-              },
-              "currency": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "pending",
-                  "captured",
-                  "released",
-                  "expired"
-                ]
-              },
-              "expires_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "id",
-              "object",
-              "amount",
-              "currency",
-              "status",
-              "expires_at"
-            ]
-          },
-          "verification": {
-            "type": "object",
-            "properties": {
-              "channel": {
-                "const": "email",
-                "type": "string"
-              },
-              "email_masked": {
-                "type": "string"
-              },
-              "expires_at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "channel",
-              "email_masked",
-              "expires_at"
-            ]
-          }
-        },
-        "required": [
-          "hold",
-          "verification"
-        ]
-      },
-      "CheckoutFinancialAccountList": {
-        "description": "Cuentas del cliente que pueden pagar el checkout y, cuando no hay ninguna, las razones.",
-        "type": "object",
-        "properties": {
-          "object": {
-            "const": "list",
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "object": {
-                  "const": "financial_account",
-                  "type": "string"
-                },
-                "program_name": {
-                  "type": "string"
-                },
-                "program_logo_url": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "currency": {
-                  "type": "string"
-                },
-                "credit_limit": {
-                  "type": "integer"
-                },
-                "available": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "object",
-                "program_name",
-                "program_logo_url",
-                "currency",
-                "credit_limit",
-                "available"
-              ]
-            }
-          },
-          "reasons": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "not_enabled",
-                "checkout_not_payable",
-                "repayment_checkout",
-                "no_account",
-                "account_frozen",
-                "currency_mismatch",
-                "insufficient_funds"
-              ]
-            }
-          }
-        },
-        "required": [
-          "object",
-          "data",
-          "reasons"
-        ]
-      },
-      "CheckoutFinancialAccountVerificationCode": {
-        "description": "Confirmación del reenvío del código de verificación.",
-        "type": "object",
-        "properties": {
-          "sent": {
-            "const": true,
-            "type": "boolean"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "sent",
-          "expires_at"
-        ]
       },
       "CheckoutList": {
         "type": "object",
@@ -14736,56 +13747,6 @@
             "x-expandable": true
           }
         }
-      },
-      "InstallmentIntent": {
-        "description": "Datos para redirigir al cliente al medio de pago elegido. Las llaves dependen del método de pago.",
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "token": {
-                "type": "string"
-              },
-              "url": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "token",
-              "url"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "paymentToken": {
-                "type": "string"
-              },
-              "paymentUrl": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "paymentToken",
-              "paymentUrl"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "paymentId": {
-                "type": "string"
-              },
-              "paymentUrl": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "paymentId",
-              "paymentUrl"
-            ]
-          }
-        ]
       },
       "InstallmentList": {
         "type": "object",
