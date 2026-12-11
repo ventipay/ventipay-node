@@ -1,9 +1,35 @@
 {
   "name": "@ventipay/ventipay",
-  "version": "1.6.0",
+  "version": "2.0.0-alpha.0",
   "description": "Librería oficial de Venti para Node.js",
-  "main": "src/index.js",
-  "repository": "https://github.com/ventipay/ventipay-node.git",
+  "type": "module",
+  "main": "./dist/cjs/entry.cjs",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/entry.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/entry.d.cts",
+        "default": "./dist/cjs/entry.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ventipay/ventipay-node.git"
+  },
   "homepage": "https://ventipay.com/",
   "bugs": {
     "url": "https://github.com/ventipay/ventipay-node/issues"
@@ -11,15 +37,20 @@
   "author": "Venti <help@ventipay.com> (https://ventipay.com)",
   "license": "MIT",
   "scripts": {
-    "lint": "eslint src/*"
-  },
-  "dependencies": {
-    "axios": "1.15.0"
+    "generate": "node scripts/generate.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "build": "node scripts/build.mjs",
+    "prepack": "yarn lint && yarn typecheck && yarn test && yarn build"
   },
   "devDependencies": {
-    "eslint": "8.41.0",
-    "eslint-config-airbnb-base": "15.0.0",
-    "eslint-plugin-import": "2.27.5"
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/node": "24.10.1",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
   },
   "keywords": [
     "venti",
