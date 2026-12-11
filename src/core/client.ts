@@ -214,8 +214,10 @@ export class APIClient {
       'User-Agent': this.#userAgent,
       ...params.headers,
     };
-    const body = params.body === undefined ? undefined : JSON.stringify(params.body);
-    if (body !== undefined) {
+    // A form (file uploads) goes as it is: fetch writes its multipart header.
+    const isForm = typeof FormData !== 'undefined' && params.body instanceof FormData;
+    const body = params.body === undefined || isForm ? (params.body as FormData | undefined) : JSON.stringify(params.body);
+    if (body !== undefined && !isForm) {
       headers['Content-Type'] = 'application/json';
     }
     // One key for every attempt of this call: that is what makes retrying it safe.
@@ -284,7 +286,7 @@ export class APIClient {
     url: string,
     method: HTTPMethod,
     headers: Record<string, string>,
-    body: string | undefined,
+    body: string | FormData | undefined,
     timeout: number,
     callerSignal: AbortSignal | undefined,
   ): Promise<Answer> {

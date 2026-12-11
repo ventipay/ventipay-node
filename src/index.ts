@@ -1,7 +1,7 @@
-import { APIClient } from './core/client.ts';
 import type { ClientOptions } from './core/client.ts';
 import * as errors from './core/errors.ts';
 import * as webhooks from './core/webhooks.ts';
+import { Resources, Webhooks } from './generated/resources.ts';
 
 /**
  * The Venti API client.
@@ -9,16 +9,16 @@ import * as webhooks from './core/webhooks.ts';
  *   import VentiPay from '@ventipay/ventipay';
  *   const venti = new VentiPay('key_...');
  *
- * Resources (venti.checkouts, venti.customers, ...) are generated from the
- * API's OpenAPI document and are added by the generator; this class is the
- * part written by hand.
+ * The resources (venti.checkouts, venti.customers, ...) and their types are
+ * generated from the API's OpenAPI document (scripts/generate.mjs).
  */
-export class VentiPay extends APIClient {
+export class VentiPay extends Resources {
   static readonly errors = errors;
   static readonly webhooks = webhooks;
 
   readonly errors = errors;
-  readonly webhooks = webhooks;
+  // The webhooks resource of the API, plus the helpers to verify a delivery.
+  override readonly webhooks: Webhooks & typeof webhooks = Object.assign(new Webhooks(this), webhooks);
 
   constructor(apiKey: string, options: ClientOptions = {}) {
     super(apiKey, options);
@@ -54,6 +54,7 @@ export type {
 } from './core/client.ts';
 export { ListPromise } from './core/pagination.ts';
 export type { List, ListParams, ToArrayOptions } from './core/pagination.ts';
+export type * from './generated/types.ts';
 export { VERSION } from './version.ts';
 export { webhooks };
 export type { VerifyOptions, WebhookEvent } from './core/webhooks.ts';

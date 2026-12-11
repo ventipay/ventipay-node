@@ -37,6 +37,7 @@
   "author": "Venti <help@ventipay.com> (https://ventipay.com)",
   "license": "MIT",
   "scripts": {
+    "generate": "node scripts/generate.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "test": "node --test \"test/**/*.test.ts\"",

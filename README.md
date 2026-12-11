@@ -48,6 +48,8 @@ const checkout = await venti.checkouts.create({
 console.log(checkout.id, checkout.url);
 ```
 
+Las operaciones de la referencia que requieren la sesión de un cliente o de un usuario del dashboard no están en la librería: no se pueden llamar con una API Key.
+
 Los métodos que actúan sobre un objeto reciben su ID como primer parámetro y los parámetros de la operación como segundo. Los que listan reciben solo los parámetros.
 
 ```javascript
@@ -238,6 +240,22 @@ Lo que sí cambia:
 - **Ya no depende de axios.** Usa el `fetch` de Node.js; puedes entregar el tuyo con la opción `fetch`.
 - **`baseUrl` reemplaza a `host`, `port` y `schema`.** Las tres opciones antiguas se siguen aceptando, pero están en desuso.
 - **Los filtros de fecha se envían en formato ISO 8601** cuando entregas un `Date`.
+- **`financial_accounts.repaymentCheckout` y `statements.repaymentCheckout` no existen.** Esas operaciones requieren la sesión del cliente en su billetera Venti, por lo que nunca funcionaron con una API Key.
+
+## Desarrollo
+
+Los recursos y sus tipos (`src/generated`) se generan desde `openapi/venti.json`, la especificación que publica la API. No se editan a mano.
+
+```bash
+curl -o openapi/venti.json https://api.ventipay.com/openapi/venti.json # actualiza la especificación
+yarn generate   # regenera src/generated
+yarn lint
+yarn typecheck
+yarn test       # requiere Node.js 22.18 o superior
+yarn build      # genera dist/ (ES modules y CommonJS)
+```
+
+Los nombres de los métodos salen de las rutas de la API. Los que ya existían en la 1.x conservan su nombre.
 
 ## Soporte
 
