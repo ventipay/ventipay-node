@@ -10,6 +10,10 @@
  * Names come from the paths, with two exceptions that keep them stable:
  * - an operation 1.x already exposed keeps the resource and method name it had (v1/resources.js);
  * - OVERRIDES names the few operations whose path does not read well as a method.
+ *
+ * The generation stops on a document it would otherwise read wrong: a shape
+ * that would become a method with the wrong parameters, or one that sends
+ * them to the wrong place, is an error here and never a guess in the client.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -188,7 +192,7 @@ const legacyNames = () => {
   return byOperation;
 };
 
-const derivedName = ({ method, route, rest, hasId, isList }) => {
+const derivedName = ({ method, route, rest, isList }) => {
   const override = OVERRIDES[`${method.toUpperCase()} ${route}`];
   if (override) {
     return override;
@@ -200,7 +204,7 @@ const derivedName = ({ method, route, rest, hasId, isList }) => {
       put: 'update',
       patch: 'update',
       delete: 'del',
-    }[method] ?? (hasId ? 'retrieve' : 'list');
+    }[method];
   }
   const base = camelCase(rest.join('_'));
   if (method === 'get' && isList) {
@@ -218,6 +222,47 @@ const needsSession = (operation) => Boolean(operation[SESSION_EXTENSION]);
 const unknownSchemes = (operation, spec) => (operation.security ?? spec.security ?? [])
   .flatMap((requirement) => Object.keys(requirement))
   .filter((scheme) => !API_KEY_SCHEMES.includes(scheme));
+
+const isInlineObject = (schema) => Boolean(schema?.properties) && !schema.$ref && !schema.allOf && !schema.anyOf && !schema.oneOf;
+
+// The shapes the generator reads. Each of the others would generate without a word and give a
+// method that takes the wrong parameters, sends them to the wrong place or answers `unknown`.
+const unsupportedShape = (item, method, operation) => {
+  const parameters = operation.parameters ?? [];
+  const content = operation.requestBody?.content;
+  const body = content?.[JSON_CONTENT]?.schema;
+  const queryNames = parameters.filter((parameter) => parameter.in === 'query').map((parameter) => parameter.name);
+  const inBoth = queryNames.filter((name) => body?.properties?.[name]);
+
+  if (item.parameters) {
+    return 'parameters declared on the path, not on the operation';
+  }
+  if (parameters.some((parameter) => parameter.$ref)) {
+    return 'a parameter given by reference';
+  }
+  if (parameters.some((parameter) => parameter.in !== 'query' && parameter.in !== 'path')) {
+    return 'a parameter that is neither in the path nor in the query';
+  }
+  if (!operation.responses?.['200']?.content?.[JSON_CONTENT]?.schema?.$ref) {
+    return 'an answer that is not a named schema under 200, as JSON';
+  }
+  if (operation.requestBody && !content) {
+    return 'a request body given by reference';
+  }
+  if (content && !content[JSON_CONTENT] && !content[MULTIPART_CONTENT]) {
+    return `a request body that is neither ${JSON_CONTENT} nor ${MULTIPART_CONTENT}`;
+  }
+  if (body && !isInlineObject(body)) {
+    return 'a request body that is not an object with its properties written out';
+  }
+  if (body && method === 'get') {
+    return 'a body on a GET';
+  }
+  if (inBoth.length > 0) {
+    return `${inBoth.join(', ')} both in the query and in the body`;
+  }
+  return null;
+};
 
 const collectOperations = (spec) => {
   const legacy = legacyNames();
@@ -242,17 +287,23 @@ const collectOperations = (spec) => {
       if (unknown.length > 0) {
         throw new Error(`${method.toUpperCase()} ${route} asks for ${unknown.join(', ')}, which is not a credential the client sends`);
       }
+      const unsupported = unsupportedShape(item, method, operation);
+      if (unsupported) {
+        throw new Error(`${method.toUpperCase()} ${route} has ${unsupported}, which the generator does not read`);
+      }
       const segments = route.split('/').filter(Boolean);
       const pathParameters = segments.filter((segment) => segment.startsWith('{'));
       if (pathParameters.some((segment) => segment !== '{id}') || pathParameters.length > 1) {
         throw new Error(`${method.toUpperCase()} ${route}: only a single {id} path parameter is supported`);
       }
-      const responseSchema = operation.responses?.['200']?.content?.[JSON_CONTENT]?.schema;
-      const responseName = responseSchema?.$ref ? refName(responseSchema.$ref) : null;
-      const isList = Boolean(responseName) && isListEnvelope(spec.components.schemas[responseName]);
+      const responseSchema = operation.responses['200'].content[JSON_CONTENT].schema;
+      const isList = isListEnvelope(spec.components.schemas[refName(responseSchema.$ref)]);
       const known = legacy.get(key);
       if (known) {
         seenLegacy.add(key);
+        if (OVERRIDES[`${method.toUpperCase()} ${route}`]) {
+          throw new Error(`${method.toUpperCase()} ${route} is ${known.resource}.${known.name} since 1.x: OVERRIDES cannot rename it`);
+        }
       }
       const content = operation.requestBody?.content ?? {};
 
@@ -265,7 +316,6 @@ const collectOperations = (spec) => {
           method,
           route,
           rest: segments.slice(1).filter((segment) => !segment.startsWith('{')),
-          hasId: pathParameters.length === 1,
           isList,
         }),
         hasId: pathParameters.length === 1,
@@ -393,7 +443,7 @@ const renderMethod = (operation, printer, schemas) => {
     responseSchema,
   } = operation;
   const verb = method.toUpperCase();
-  const path = hasId ? `\`${route.replace('{id}', '${encodeURIComponent(id)}')}\`` : `'${route}'`;
+  const path = hasId ? `\`${route.replace('{id}', '${pathSegment(id)}')}\`` : `'${route}'`;
   const schema = paramsSchema(operation);
   const hasParams = Object.keys(schema.properties).length > 0;
   const paramsOptional = schema.required.length === 0;
@@ -416,16 +466,17 @@ const renderMethod = (operation, printer, schemas) => {
   args.push(`params${isMultipart || !(paramsOptional || undocumented) ? '' : '?'}: ${paramsType}`);
   args.push('options?: RequestOptions');
 
+  // A read has only a query string. Any other operation sends what the document
+  // places in the query there and the rest as the body, whatever its verb: the
+  // API reads the date of `DELETE /subscriptions/{id}` from the body.
   const queryNames = queryParameters.map((parameter) => parameter.name);
   let request;
   if (isMultipart) {
     request = '{ ...options, body: params }';
-  } else if (method === 'get' || method === 'delete') {
+  } else if (method === 'get' || (queryNames.length > 0 && !bodySchema)) {
     request = '{ ...options, query: params as Query | undefined }';
-  } else if (queryNames.length > 0 && bodySchema) {
-    request = `{ ...options, ...splitParams(params, [${queryNames.map((name) => literal(name)).join(', ')}]) }`;
   } else if (queryNames.length > 0) {
-    request = '{ ...options, query: params as Query | undefined }';
+    request = `{ ...options, ...splitParams(params, [${queryNames.map((name) => literal(name)).join(', ')}]) }`;
   } else {
     request = '{ ...options, body: params }';
   }
@@ -449,7 +500,7 @@ const renderMethod = (operation, printer, schemas) => {
     return new ListPromise<T.${item}>(this.#client, ${path}, params as Query | undefined, options);
   }`;
   }
-  const answer = undocumented || !responseSchema ? 'unknown' : printer.type(responseSchema);
+  const answer = undocumented ? 'unknown' : printer.type(responseSchema);
   return `${doc}  ${name}(${args.join(', ')}): Promise<WithResponse<${answer}>> {
     return this.#client.request<${answer}>('${verb}', ${path}, ${request});
   }`;
@@ -461,21 +512,8 @@ const renderResources = (spec, operations) => {
   for (const operation of operations) {
     byResource.set(operation.resource, [...(byResource.get(operation.resource) ?? []), operation]);
   }
-  const needsSplit = operations.some(({ method, queryParameters, bodySchema }) => method !== 'get' && method !== 'delete' && queryParameters.length > 0 && bodySchema);
 
-  const parts = [
-    HEADER,
-    `import { APIClient } from '../core/client.ts';
-import type { RequestOptions, WithResponse } from '../core/client.ts';
-import { ListPromise } from '../core/pagination.ts';
-${LIST_IMPORT.trimEnd()}${needsSplit ? '\nimport { splitParams } from \'../core/params.ts\';' : ''}
-import type { Query } from '../core/query.ts';
-import type * as T from './types.ts';
-`,
-  ];
-
-  for (const [resource, resourceOperations] of byResource) {
-    parts.push(`export class ${pascalCase(resource)} {
+  const classes = [...byResource].map(([resource, resourceOperations]) => `export class ${pascalCase(resource)} {
   readonly #client: APIClient;
 
   constructor(client: APIClient) {
@@ -485,16 +523,27 @@ import type * as T from './types.ts';
 ${resourceOperations.map((operation) => renderMethod(operation, printer, spec.components.schemas)).join('\n\n')}
 }
 `);
-  }
+  const helpers = ['pathSegment', 'splitParams'].filter((helper) => classes.some((source) => source.includes(`${helper}(`)));
 
-  parts.push(`/**
+  return withoutUnusedListImport([
+    HEADER,
+    `import { APIClient } from '../core/client.ts';
+import type { RequestOptions, WithResponse } from '../core/client.ts';
+import { ListPromise } from '../core/pagination.ts';
+${LIST_IMPORT.trimEnd()}
+import { ${helpers.join(', ')} } from '../core/params.ts';
+import type { Query } from '../core/query.ts';
+import type * as T from './types.ts';
+`,
+    ...classes,
+    `/**
  * The client with every resource of the API on it.
  */
 export class Resources extends APIClient {
 ${[...byResource.keys()].map((resource) => `  readonly ${propertyName(resource)} = new ${pascalCase(resource)}(this);`).join('\n')}
 }
-`);
-  return withoutUnusedListImport(parts.join('\n'));
+`,
+  ].join('\n'));
 };
 
 export const generate = (spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))) => {

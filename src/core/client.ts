@@ -15,7 +15,7 @@ import { VERSION } from '../version.ts';
  * The HTTP core every resource method goes through: authentication, JSON,
  * timeouts, and retries that cannot run an operation twice.
  *
- * A write (anything but GET) is sent with an `Idempotency-Key`, so a retry
+ * Every write (anything but GET) is sent with an `Idempotency-Key`, so a retry
  * after a timeout or a dropped connection gets the first attempt's answer
  * instead of creating a second payment. Pass your own key to make a retry of
  * yours, in another process or after a crash, safe in the same way.
@@ -84,6 +84,8 @@ const MAX_RETRY_AFTER_MS = 60_000;
 // The first attempt is still running on the server: asking again at once only gets the same answer.
 const KEY_IN_USE_MIN_DELAY_MS = 2_000;
 const IDEMPOTENCY_KEY_MAX_LENGTH = 255;
+// The longest wait a timer holds: past it, Node fires the timer at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 // A gateway that could not reach the API, or the API shedding load: the request did not run.
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
@@ -97,8 +99,8 @@ const invalid = (message: string): never => {
 };
 
 const checkTimeout = (timeout: number): number => {
-  if (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout < 0) {
-    invalid('timeout must be a number of milliseconds, 0 or more (0 waits without limit)');
+  if (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout < 0 || timeout > MAX_TIMEOUT_MS) {
+    invalid(`timeout must be a number of milliseconds from 0 to ${MAX_TIMEOUT_MS} (0 waits without limit)`);
   }
   return timeout;
 };
@@ -208,25 +210,28 @@ export class APIClient {
     const query = serializeQuery(params.query);
     const url = `${this.baseUrl}${path}${query ? `?${query}` : ''}`;
 
-    const headers: Record<string, string> = {
+    const headers = new Headers({
       Accept: 'application/json',
       Authorization: this.#authorization,
       'User-Agent': this.#userAgent,
-      ...params.headers,
-    };
+    });
+    // Set one by one: a header of the caller replaces the client's own however its name is cased.
+    for (const [name, value] of Object.entries(params.headers ?? {})) {
+      headers.set(name, value);
+    }
     // A form (file uploads) goes as it is: fetch writes its multipart header.
     const isForm = typeof FormData !== 'undefined' && params.body instanceof FormData;
     const body = params.body === undefined || isForm ? (params.body as FormData | undefined) : JSON.stringify(params.body);
     if (body !== undefined && !isForm) {
-      headers['Content-Type'] = 'application/json';
+      headers.set('Content-Type', 'application/json');
     }
-    // One key for every attempt of this call: that is what makes retrying it safe.
-    const idempotencyKey = params.idempotencyKey ?? (isWrite && maxRetries > 0 ? randomUUID() : undefined);
-    if (isWrite && idempotencyKey !== undefined) {
+    if (isWrite) {
+      // One key for every attempt of this call: that is what makes retrying it safe.
+      const idempotencyKey = params.idempotencyKey ?? randomUUID();
       if (idempotencyKey.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
         invalid(`idempotencyKey must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters`);
       }
-      headers['Idempotency-Key'] = checkHeaderValue('idempotencyKey', idempotencyKey);
+      headers.set('Idempotency-Key', checkHeaderValue('idempotencyKey', idempotencyKey));
     }
 
     // The first attempt that got no answer. If the retries then only find its
@@ -234,7 +239,7 @@ export class APIClient {
     let lost: VentiPayConnectionError | undefined;
 
     for (let attempt = 0; ; attempt += 1) {
-      const canRetry = attempt < maxRetries && (!isWrite || idempotencyKey !== undefined);
+      const canRetry = attempt < maxRetries;
       const backoff = Math.min(INITIAL_RETRY_DELAY_MS * 2 ** attempt, MAX_RETRY_DELAY_MS);
       // Jitter: clients that failed together do not come back together.
       let delay = backoff * (0.5 + Math.random() / 2);
@@ -285,7 +290,7 @@ export class APIClient {
   async #attempt(
     url: string,
     method: HTTPMethod,
-    headers: Record<string, string>,
+    headers: Headers,
     body: string | FormData | undefined,
     timeout: number,
     callerSignal: AbortSignal | undefined,

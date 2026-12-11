@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 
 import { VentiPay } from '../src/index.ts';
-import type { Checkout, Customer, WithResponse } from '../src/index.ts';
+import type { Checkout, Customer, WebhookEvent, WithResponse } from '../src/index.ts';
 
 /**
  * Checked by the compiler (`yarn typecheck`), not at run time: the generated
@@ -44,6 +44,12 @@ test('the generated types describe parameters and answers', async () => {
   for await (const customer of venti.customers.list()) {
     check<string>(customer.id);
   }
+
+  // A delivery says which mode it is from, and is not the whole `Event` object.
+  const event: WebhookEvent = venti.webhooks.constructEvent('{}', 't=1,v1=00', 'whsec_test');
+  check<boolean>(event.live);
+  // @ts-expect-error a delivery has no `object` key
+  check<unknown>(event.object);
 
   // A relation that is only there when expanded may be missing or null.
   const expanded = await venti.checkouts.retrieve('chk_1', { expand: ['customer'] });

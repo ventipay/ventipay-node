@@ -7,7 +7,7 @@
  * `require('@ventipay/ventipay')('key_...')` keeps working.
  */
 import { execFileSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import ts from 'typescript';
@@ -17,6 +17,14 @@ const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 rmSync('dist', { recursive: true, force: true });
 for (const project of ['tsconfig.esm.json', 'tsconfig.cjs.json']) {
   execFileSync(process.execPath, [tsc, '-p', project], { stdio: 'inherit' });
+}
+
+// The compiler rewrites `./client.ts` to `./client.js` in the code it emits and
+// leaves the declarations as written. They get the same specifiers here, so
+// they name files the package has, for any compiler that reads them.
+for (const file of readdirSync('dist', { recursive: true }).filter((name) => name.endsWith('.d.ts'))) {
+  const declarations = readFileSync(`dist/${file}`, 'utf8');
+  writeFileSync(`dist/${file}`, declarations.replace(/(\bfrom '\.{1,2}\/[^']+)\.ts'/g, '$1.js\''));
 }
 
 // The package is "type": "module"; this marks the CommonJS build as what it is.
@@ -30,6 +38,8 @@ const lib = require('./index.js');
 function VentiPay(apiKey, options) {
   return new lib.VentiPay(apiKey, options);
 }
+// A client made either way is an instance of what \`require\` returned, as in 1.x.
+VentiPay.prototype = lib.VentiPay.prototype;
 
 module.exports = Object.assign(VentiPay, lib, { default: lib.VentiPay });
 // So a default import compiled to CommonJS finds the class under \`default\`.

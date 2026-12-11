@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 
 import {
   APIClient,
@@ -27,9 +28,9 @@ test('a request carries the key as Basic auth, a User-Agent and a JSON body', as
   const [request] = sent;
   assert.equal(request?.url, 'https://api.ventipay.com/v1/checkouts');
   assert.equal(request.method, 'POST');
-  assert.equal(request.headers.Authorization, `Basic ${Buffer.from('key_test_123:').toString('base64')}`);
-  assert.match(String(request.headers['User-Agent']), /^ventipay-node\/\d+\.\d+\.\d+\S* node\/\S+ my-plugin\/1\.2\.0$/);
-  assert.equal(request.headers['Content-Type'], 'application/json');
+  assert.equal(request.headers.authorization, `Basic ${Buffer.from('key_test_123:').toString('base64')}`);
+  assert.match(String(request.headers['user-agent']), /^ventipay-node\/\d+\.\d+\.\d+\S* node\/\S+ my-plugin\/1\.2\.0$/);
+  assert.equal(request.headers['content-type'], 'application/json');
   assert.deepEqual(request.body, { amount: 1000 });
 });
 
@@ -69,18 +70,18 @@ test('a write is sent with an idempotency key, the same one on every attempt; a 
   const write = scriptedFetch({ status: 503, headers: RETRY_NOW }, { status: 503, headers: RETRY_NOW }, { body: { id: 'chk_1' } });
   await client(write.fetch).request('POST', '/checkouts', { body: {} });
 
-  const keys = write.sent.map((request) => request.headers['Idempotency-Key']);
+  const keys = write.sent.map((request) => request.headers['idempotency-key']);
   assert.equal(keys.length, 3);
   assert.match(String(keys[0]), /^[0-9a-f-]{36}$/);
   assert.equal(new Set(keys).size, 1);
 
   const read = scriptedFetch({ body: { id: 'chk_1' } });
   await client(read.fetch).request('GET', '/checkouts/chk_1');
-  assert.equal(read.sent[0]?.headers['Idempotency-Key'], undefined);
+  assert.equal(read.sent[0]?.headers['idempotency-key'], undefined);
 
   const own = scriptedFetch({ body: { id: 'chk_1' } });
   await client(own.fetch).request('POST', '/checkouts', { body: {}, idempotencyKey: 'order-1042' });
-  assert.equal(own.sent[0]?.headers['Idempotency-Key'], 'order-1042');
+  assert.equal(own.sent[0]?.headers['idempotency-key'], 'order-1042');
 });
 
 test('what did not run is tried again: a gateway error, a dropped connection, a rate limit, a key still in use', async () => {
@@ -122,7 +123,7 @@ test('a read that failed on the server is tried again, a stored failure is not',
   assert.equal(replayed.sent.length, 1);
 });
 
-test('retries stop at maxRetries, and without retries a write carries no generated key', async () => {
+test('retries stop at maxRetries, and a write that is never retried still carries its key', async () => {
   const exhausted = scriptedFetch({ status: 503, headers: RETRY_NOW }, { status: 503, headers: RETRY_NOW });
   await assert.rejects(client(exhausted.fetch, { maxRetries: 1 }).request('GET', '/balance'), VentiPayUnknownError);
   assert.equal(exhausted.sent.length, 2);
@@ -130,7 +131,57 @@ test('retries stop at maxRetries, and without retries a write carries no generat
   const once = scriptedFetch({ status: 503, headers: RETRY_NOW });
   await assert.rejects(client(once.fetch, { maxRetries: 0 }).request('POST', '/checkouts', { body: {} }), VentiPayUnknownError);
   assert.equal(once.sent.length, 1);
-  assert.equal(once.sent[0]?.headers['Idempotency-Key'], undefined);
+  assert.match(String(once.sent[0]?.headers['idempotency-key']), /^[0-9a-f-]{36}$/);
+});
+
+// The waits of a call, in the order they were asked for, each one over at once.
+const recordWaits = (t: TestContext, random: number): number[] => {
+  const waits: number[] = [];
+  const { setTimeout: wait } = globalThis;
+  t.mock.method(globalThis, 'setTimeout', (run: () => void, ms: number) => {
+    waits.push(ms);
+    return wait(run, 0);
+  });
+  t.mock.method(Math, 'random', () => random);
+  return waits;
+};
+
+test('each retry waits twice as long as the one before, up to a ceiling, and never all of it', async (t) => {
+  const waits = recordWaits(t, 0);
+  const { fetch } = scriptedFetch(...Array.from({ length: 6 }, () => ({ status: 503 })), { body: {} });
+
+  await client(fetch, { maxRetries: 6, timeout: 0 }).request('GET', '/balance');
+
+  // Half of 500, 1 000, 2 000, 4 000, 8 000 and 8 000 ms: the jitter takes up to half away.
+  assert.deepEqual(waits, [250, 500, 1000, 2000, 4000, 4000]);
+});
+
+test('the wait the API asks for is the one kept, up to a minute', async (t) => {
+  const waits = recordWaits(t, 0);
+  const { fetch } = scriptedFetch({ status: 429, headers: { 'retry-after': '3' } }, { status: 503, headers: { 'retry-after': '3600' } }, { body: {} });
+
+  await client(fetch, { timeout: 0 }).request('GET', '/balance');
+
+  assert.deepEqual(waits, [3000, 60_000]);
+});
+
+test('a key still in use is not asked about again before two seconds', async (t) => {
+  const waits = recordWaits(t, 0);
+  const inUse = { status: 409, body: { error: { type: 'idempotency_error', code: 'idempotency_key_in_use' } } };
+  const { fetch } = scriptedFetch(inUse, { body: {} });
+
+  await client(fetch, { timeout: 0 }).request('POST', '/payments', { body: {} });
+
+  assert.deepEqual(waits, [2000]);
+});
+
+test('a header of the caller replaces the one the client sends, however its name is written', async () => {
+  const { fetch, sent } = scriptedFetch({ body: {} });
+
+  await client(fetch).request('GET', '/balance', { headers: { accept: 'application/problem+json', 'X-Trace': 'abc' } });
+
+  assert.equal(sent[0]?.headers.accept, 'application/problem+json');
+  assert.equal(sent[0].headers['x-trace'], 'abc');
 });
 
 test('an error carries what the API said and which request it was', async () => {
@@ -175,6 +226,8 @@ test('each error type has its class, and a body that is not the API\'s still get
     [404, { error: { type: 'invalid_request_error', code: 'not_found' } }, VentiPayNotFoundError],
     [400, { error: { type: 'invalid_request_error', code: 'not_found_elsewhere' } }, VentiPayInvalidError],
     [504, 'Gateway Timeout', VentiPayUnknownError],
+    // A type the library does not know, even one every object answers to, gets its class by status.
+    [400, { error: { type: 'constructor' } }, VentiPayInvalidError],
   ];
   for (const [status, body, ErrorClass] of cases) {
     const { fetch } = scriptedFetch({ status, body });
@@ -222,6 +275,21 @@ test('aborting stops the request and its retries', async () => {
   });
 
   await assert.rejects(client(fetch).request('GET', '/balance', { signal: controller.signal }), /caller gave up/);
+  assert.equal(sent.length, 1);
+});
+
+test('aborting while an attempt is on its way ends it with the caller\'s reason, not as a lost connection', async () => {
+  const controller = new AbortController();
+  const { fetch, sent } = scriptedFetch((request) => new Promise((resolve, reject) => {
+    request.signal?.addEventListener('abort', () => reject(request.signal?.reason as Error));
+    controller.abort(new Error('caller gave up'));
+  }));
+
+  await assert.rejects(client(fetch).request('POST', '/payments', { body: {}, signal: controller.signal }), (error: unknown) => {
+    assert.ok(!(error instanceof VentiPayError));
+    assert.match(String(error), /caller gave up/);
+    return true;
+  });
   assert.equal(sent.length, 1);
 });
 
@@ -276,6 +344,7 @@ test('a date in the query is sent as ISO 8601, and a value that cannot be sent i
 
   const refuse = (query: Record<string, unknown>): Promise<unknown> => client(scriptedFetch().fetch).request('GET', '/payments', { query: query as never });
   await assert.rejects(refuse({ created: new Map([['gte', 1]]) }), /"created" must be/);
+  await assert.rejects(refuse({ status: () => 'paid' }), /"status" must be/);
   await assert.rejects(refuse({ created: { gte: new Date('nonsense') } }), /invalid date/);
 });
 
@@ -336,6 +405,7 @@ test('a mistake in the call is reported as one, at once, and not retried as a ne
   await assert.rejects(venti.request('POST', '/checkouts', { body: {}, idempotencyKey: 'pedido-€1042' }), /idempotencyKey must be/);
   await assert.rejects(venti.request('POST', '/checkouts', { body: {}, idempotencyKey: 'k'.repeat(256) }), /at most 255/);
   await assert.rejects(venti.request('GET', '/balance', { timeout: Number.NaN }), /timeout must be/);
+  await assert.rejects(venti.request('GET', '/balance', { timeout: 2 ** 31 }), /timeout must be/);
   await assert.rejects(venti.request('GET', '/balance', { body: { a: 1 } }), /GET request cannot carry a body/);
   assert.throws(() => client(fetch, { timeout: -1 }), /timeout must be/);
   assert.throws(() => client(fetch, { appInfo: { name: 'plugin ñ' } }), /appInfo.name must be/);

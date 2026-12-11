@@ -26,15 +26,6 @@ export interface List<T> {
   previous_cursor?: string;
 }
 
-export interface ListParams {
-  /** Items per page: 1 to 200, 10 by default. */
-  limit?: number;
-  /** Return the items after this cursor (a page's `next_cursor`) or object id. */
-  starting_after?: string;
-  /** Return the items before this cursor (a page's `previous_cursor`) or object id. */
-  ending_before?: string;
-}
-
 export interface ToArrayOptions {
   /** Stop after this many items. Required, so a long list is never loaded whole by accident. */
   limit: number;

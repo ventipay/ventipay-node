@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { VentiPaySignatureVerificationError } from './errors.ts';
+import { VentiPayError, VentiPaySignatureVerificationError } from './errors.ts';
 
 /**
  * Webhook verification. Venti signs every delivery with the endpoint's secret
@@ -16,16 +16,19 @@ import { VentiPaySignatureVerificationError } from './errors.ts';
 export const SIGNATURE_HEADER = 'venti-signature';
 export const DEFAULT_TOLERANCE_SECONDS = 300;
 
+/** What a delivery carries. */
 export interface WebhookEvent {
   id: string;
-  object: 'event';
+  /** What happened, such as `checkout.paid`. */
   type: string;
+  /** False for an event of test mode. */
+  live: boolean;
+  /** The object the event is about, as it was when the event happened. */
   data: unknown;
-  [key: string]: unknown;
 }
 
 export interface VerifyOptions {
-  /** How old a delivery may be, in seconds. Default 300. `0` turns the check off. */
+  /** How old a delivery may be, in seconds. Default 300. Only `0` turns the check off. */
   tolerance?: number;
   /** The current time in unix seconds, for tests. */
   now?: number;
@@ -68,6 +71,10 @@ export const verifySignature = (
   if (typeof payload !== 'string' && !(payload instanceof Uint8Array)) {
     fail('The webhook payload must be the raw request body (a string or bytes), not a parsed object');
   }
+  const tolerance = options.tolerance ?? DEFAULT_TOLERANCE_SECONDS;
+  if (typeof tolerance !== 'number' || Number.isNaN(tolerance) || tolerance < 0) {
+    throw new VentiPayError({ message: 'tolerance must be a number of seconds, 0 or more (0 turns the check off)' });
+  }
   const value = Array.isArray(header) ? header[0] : header;
   if (typeof value !== 'string' || value === '') {
     fail(`The ${SIGNATURE_HEADER} header is missing`);
@@ -86,7 +93,6 @@ export const verifySignature = (
     fail('The webhook signature does not match the payload: check the secret, and that the body is the raw one');
   }
 
-  const tolerance = options.tolerance ?? DEFAULT_TOLERANCE_SECONDS;
   const now = options.now ?? Math.floor(Date.now() / 1000);
   if (tolerance > 0 && Math.abs(now - timestamp) > tolerance) {
     fail('The webhook is older than the tolerance allows');

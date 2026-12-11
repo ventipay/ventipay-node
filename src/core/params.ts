@@ -1,4 +1,16 @@
+import { VentiPayError } from './errors.ts';
 import type { Query } from './query.ts';
+
+/**
+ * An id as a segment of the path. An empty one would turn `/checkouts/{id}`
+ * into `/checkouts/`, the list, and answer with something that is not a checkout.
+ */
+export const pathSegment = (id: string): string => {
+  if (typeof id !== 'string' || id === '') {
+    throw new VentiPayError({ message: 'An id is required, as a non-empty string' });
+  }
+  return encodeURIComponent(id);
+};
 
 /**
  * A write takes its parameters as one object, as in 1.x. The few the API reads

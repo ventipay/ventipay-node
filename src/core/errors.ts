@@ -126,10 +126,10 @@ export const errorFromResponse = (
     && (body as { error?: unknown }).error !== null)
     ? (body as { error: APIErrorBody }).error
     : {};
-  const typed = error.type === 'invalid_request_error' && error.code === 'not_found'
-    ? VentiPayNotFoundError
-    : (error.type && BY_TYPE[error.type]);
-  const ErrorClass = typed || byStatus(status);
+  // Read as an own property: a type the library does not know is not one, whatever it is called.
+  const known = typeof error.type === 'string' && Object.hasOwn(BY_TYPE, error.type) ? BY_TYPE[error.type] : undefined;
+  const typed = error.type === 'invalid_request_error' && error.code === 'not_found' ? VentiPayNotFoundError : known;
+  const ErrorClass = typed ?? byStatus(status);
   return new ErrorClass({
     message: error.message,
     type: error.type,

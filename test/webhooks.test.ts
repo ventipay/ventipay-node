@@ -6,7 +6,8 @@ import { VentiPaySignatureVerificationError, VentiPay, webhooks } from '../src/i
 
 const SECRET = 'whsec_test_secret';
 const NOW = 1_795_700_000;
-const BODY = JSON.stringify({ id: 'evt_1', object: 'event', type: 'checkout.paid', data: { id: 'chk_1', note: 'Café ñandú' } });
+// What a delivery carries: the event's id, type and mode, and the object it is about.
+const BODY = JSON.stringify({ id: 'evt_1', type: 'checkout.paid', live: true, data: { id: 'chk_1', note: 'Café ñandú' } });
 
 // Signed the way the API does it: HMAC-SHA256 of "<t>.<body>", hex.
 const sign = (body: string, secret = SECRET, timestamp = NOW): string => `t=${timestamp},v1=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
@@ -16,6 +17,7 @@ test('a delivery signed with the endpoint secret gives its event', () => {
 
   assert.equal(event.id, 'evt_1');
   assert.equal(event.type, 'checkout.paid');
+  assert.equal(event.live, true);
   assert.deepEqual(event.data, { id: 'chk_1', note: 'Café ñandú' });
 });
 
@@ -46,6 +48,13 @@ test('a delivery older than the tolerance is refused, unless the check is turned
   webhooks.verifySignature(BODY, header, SECRET, { now: NOW, tolerance: 600 });
   webhooks.verifySignature(BODY, header, SECRET, { now: NOW, tolerance: 0 });
   webhooks.verifySignature(BODY, sign(BODY, SECRET, NOW - 299), SECRET, { now: NOW });
+});
+
+test('only a tolerance of 0 turns the age check off: a negative one or one that is not a number is a mistake', () => {
+  const header = sign(BODY, SECRET, NOW - 99_999);
+
+  assert.throws(() => webhooks.verifySignature(BODY, header, SECRET, { now: NOW, tolerance: -1 }), /tolerance must be/);
+  assert.throws(() => webhooks.verifySignature(BODY, header, SECRET, { now: NOW, tolerance: Number.NaN }), /tolerance must be/);
 });
 
 test('a missing or malformed header, a missing secret and a parsed body each say what is wrong', () => {

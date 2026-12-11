@@ -52,6 +52,12 @@ test('an operation that asks for a session has no method, and those are the only
   assert.deepEqual(dropped, ['financial_accounts.repaymentCheckout', 'statements.repaymentCheckout']);
 });
 
+test('the one 1.x method the document does not describe is still there, untyped', () => {
+  const undocumented = operations.filter((operation) => operation.undocumented).map(({ resource, name }) => `${resource}.${name}`);
+
+  assert.deepEqual(undocumented, ['invoices.pay']);
+});
+
 test('every 1.x method calls the path it called in 1.x', async () => {
   for (const resource of legacy) {
     for (const method of resource.methods) {
@@ -86,7 +92,7 @@ test('a create sends its parameters as the body', async () => {
   assert.equal(sent[0]?.method, 'POST');
   assert.equal(sent[0].url, 'https://api.ventipay.com/v1/checkouts');
   assert.deepEqual(sent[0].body, params);
-  assert.equal(sent[0].headers['Idempotency-Key'], 'pedido-1042');
+  assert.equal(sent[0].headers['idempotency-key'], 'pedido-1042');
 });
 
 test('a write puts what the API reads from the query there, and the rest in the body', async () => {
@@ -99,6 +105,32 @@ test('a write puts what the API reads from the query there, and the rest in the 
   await venti.subscriptions.suspend('sub_1', { expand: ['customer'] });
   assert.equal(sent[1]?.url, 'https://api.ventipay.com/v1/subscriptions/sub_1/suspend?expand%5B%5D=customer');
   assert.equal(sent[1].body, undefined);
+});
+
+test('a delete sends in the body what the API reads from the body', async () => {
+  const { venti, sent } = client({ body: { id: 'sub_1', object: 'subscription' } }, { body: { id: 'wh_1', object: 'webhook' } });
+
+  await venti.subscriptions.cancel('sub_1', { cancel_at: '2027-01-31', expand: ['customer'] });
+  assert.equal(sent[0]?.method, 'DELETE');
+  assert.equal(sent[0].url, 'https://api.ventipay.com/v1/subscriptions/sub_1?expand%5B%5D=customer');
+  assert.deepEqual(sent[0].body, { cancel_at: '2027-01-31' });
+
+  await venti.webhooks.del('wh_1');
+  assert.equal(sent[1]?.url, 'https://api.ventipay.com/v1/webhooks/wh_1');
+  assert.equal(sent[1].body, undefined);
+});
+
+test('an upload goes as the form it is, for fetch to write as multipart', async () => {
+  const { venti, sent } = client({ body: { object: 'dispute' } });
+  const form = new FormData();
+  form.append('files', new Blob(['%PDF-1.7']), 'boleta.pdf');
+
+  await venti.disputes.uploadEvidence('dp_1', form);
+
+  assert.equal(sent[0]?.url, 'https://api.ventipay.com/v1/disputes/dp_1/upload');
+  assert.equal(sent[0].body, form);
+  assert.equal(sent[0].headers['content-type'], undefined);
+  assert.match(String(sent[0].headers['idempotency-key']), /^[0-9a-f-]{36}$/);
 });
 
 test('a list is a page when awaited and every item when iterated', async () => {
@@ -125,13 +157,21 @@ test('an id is escaped before it goes into the path', async () => {
   assert.equal(new URL(String(sent[0]?.url)).pathname, '/v1/payments/pay_1%2F..%2F..%2Fcustomers');
 });
 
+test('an id that is missing is refused before any request, instead of asking for the list', () => {
+  const { venti, sent } = client();
+
+  assert.throws(() => venti.checkouts.retrieve(''), /An id is required/);
+  assert.throws(() => venti.checkouts.cancel(undefined as unknown as string), /An id is required/);
+  assert.equal(sent.length, 0);
+});
+
 test('options are always the last argument, with or without parameters', async () => {
   const { venti, sent } = client({ body: {} }, { body: {} });
 
   await venti.customers.retrieve('cus_1', {}, { headers: { 'X-Test': 'a' } });
   await venti.customers.retrieve('cus_1', undefined, { headers: { 'X-Test': 'b' } });
 
-  assert.deepEqual(sent.map((request) => request.headers['X-Test']), ['a', 'b']);
+  assert.deepEqual(sent.map((request) => request.headers['x-test']), ['a', 'b']);
 });
 
 test('the webhooks resource and the webhook helpers live on the same property', async () => {
@@ -140,7 +180,7 @@ test('the webhooks resource and the webhook helpers live on the same property', 
   await venti.webhooks.list();
   assert.equal(new URL(String(sent[0]?.url)).pathname, '/v1/webhooks');
 
-  const body = JSON.stringify({ id: 'evt_1', object: 'event', type: 'checkout.paid', data: {} });
+  const body = JSON.stringify({ id: 'evt_1', type: 'checkout.paid', live: false, data: {} });
   const event = venti.webhooks.constructEvent(body, webhooks.generateTestHeader(body, 'whsec_test'), 'whsec_test');
   assert.equal(event.id, 'evt_1');
 });

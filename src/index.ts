@@ -1,5 +1,4 @@
 import type { ClientOptions } from './core/client.ts';
-import * as errors from './core/errors.ts';
 import * as webhooks from './core/webhooks.ts';
 import { Resources, Webhooks } from './generated/resources.ts';
 
@@ -13,10 +12,8 @@ import { Resources, Webhooks } from './generated/resources.ts';
  * generated from the API's OpenAPI document (scripts/generate.mjs).
  */
 export class VentiPay extends Resources {
-  static readonly errors = errors;
   static readonly webhooks = webhooks;
 
-  readonly errors = errors;
   // The webhooks resource of the API, plus the helpers to verify a delivery.
   override readonly webhooks: Webhooks & typeof webhooks = Object.assign(new Webhooks(this), webhooks);
 
@@ -53,7 +50,7 @@ export type {
   WithResponse,
 } from './core/client.ts';
 export { ListPromise } from './core/pagination.ts';
-export type { List, ListParams, ToArrayOptions } from './core/pagination.ts';
+export type { List, ToArrayOptions } from './core/pagination.ts';
 export type * from './generated/types.ts';
 export { VERSION } from './version.ts';
 export { webhooks };

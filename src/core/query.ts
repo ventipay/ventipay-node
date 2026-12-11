@@ -10,6 +10,8 @@ type QueryValue = string | number | boolean | Date | null | undefined | QueryVal
 
 export type Query = Record<string, QueryValue>;
 
+const refusal = (key: string): string => `The query parameter "${key}" must be a string, number, boolean, date, list or plain object`;
+
 const isPlainObject = (value: object): boolean => {
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
@@ -34,12 +36,15 @@ const append = (pairs: string[], key: string, value: QueryValue): void => {
   }
   if (typeof value === 'object') {
     if (!isPlainObject(value)) {
-      throw new VentiPayError({ message: `The query parameter "${key}" must be a string, number, boolean, date, list or plain object` });
+      throw new VentiPayError({ message: refusal(key) });
     }
     for (const [name, item] of Object.entries(value)) {
       append(pairs, `${key}[${name}]`, item);
     }
     return;
+  }
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+    throw new VentiPayError({ message: refusal(key) });
   }
   pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
 };

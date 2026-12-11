@@ -64,7 +64,7 @@ Muchos objetos hacen referencia a otros por ID. Con `expand` la respuesta trae e
 ```javascript
 const checkout = await venti.checkouts.retrieve('chk_...', { expand: ['customer'] });
 
-console.log(checkout.customer.email);
+console.log(checkout.customer?.email);
 ```
 
 ## Listas y paginación
@@ -97,7 +97,7 @@ Una lista iniciada con `ending_before` se recorre en sentido contrario, hacia el
 
 ## Reintentos e idempotencia
 
-La librería reintenta por ti las solicitudes que no alcanzaron a ejecutarse: errores de red, tiempos de espera agotados, respuestas `429`, `502`, `503` y `504`. Lo hace hasta 2 veces, esperando cada vez un poco más.
+La librería reintenta por ti las solicitudes que no alcanzaron a ejecutarse: errores de red, tiempos de espera agotados y respuestas `429`, `502`, `503` y `504`. Una lectura (`GET`) se reintenta además ante cualquier otro error del servidor (`5xx`), porque repetirla no cambia nada. Lo hace hasta 2 veces, esperando cada vez un poco más.
 
 Para que reintentar una escritura sea seguro, cada `POST`, `PUT` y `DELETE` se envía con una clave de idempotencia (`Idempotency-Key`). La API ejecuta la operación una sola vez por clave y, ante un reintento, devuelve la respuesta original en vez de crear un segundo cobro.
 
@@ -234,8 +234,10 @@ La forma de usar los recursos no cambia: `venti.checkouts.create(...)`, `venti.p
 Lo que sí cambia:
 
 - **Node.js 20 o superior.** La 1.x aceptaba Node.js 12.
-- **Los errores se exportan como clases.** Conservan sus nombres de la 1.x (`VentiPayChargeError`, `VentiPayInvalidError`, ...), así que una comparación por `error.name` sigue funcionando; ahora también puedes usar `instanceof`. Se agregan `VentiPayConnectionError`, `VentiPayTimeoutError` y `VentiPaySignatureVerificationError`.
-- **Las escrituras llevan clave de idempotencia y se reintentan.** Si no quieres reintentos, usa `maxRetries: 0`.
+- **Los errores se exportan como clases.** Los que responde la API conservan sus nombres de la 1.x (`VentiPayChargeError`, `VentiPayInvalidError`, ...), así que una comparación por `error.name` sigue funcionando; ahora también puedes usar `instanceof`.
+- **Cuando la API no responde, el error es otro.** Una falla de red es `VentiPayConnectionError` y un tiempo de espera agotado es `VentiPayTimeoutError`. La 1.x entregaba `VentiPayUnknownError` en ambos casos: si comparas por ese nombre para detectar una caída, cambia la comparación. Se agrega también `VentiPaySignatureVerificationError`, para los webhooks.
+- **Cada intento espera 60 segundos como máximo.** La 1.x esperaba sin límite. Se cambia con la opción `timeout`, en milisegundos; `0` vuelve a esperar sin límite.
+- **Las escrituras llevan clave de idempotencia, y lo que no alcanzó a ejecutarse se reintenta** hasta 2 veces; una lectura, también ante un error del servidor. Si no quieres reintentos, usa `maxRetries: 0`: la clave se envía igual.
 - **`list` permite recorrer todas las páginas** con `for await`. `await venti.x.list()` sigue devolviendo una página.
 - **Ya no depende de axios.** Usa el `fetch` de Node.js; puedes entregar el tuyo con la opción `fetch`.
 - **`baseUrl` reemplaza a `host`, `port` y `schema`.** Las tres opciones antiguas se siguen aceptando, pero están en desuso.

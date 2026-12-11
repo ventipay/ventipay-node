@@ -3,8 +3,11 @@ import type { Fetch } from '../src/core/client.ts';
 export interface SentRequest {
   url: string;
   method: string;
+  /** By name in lower case, which is how they travel. */
   headers: Record<string, string>;
+  /** The parsed JSON, or the form of an upload. */
   body: unknown;
+  signal: AbortSignal | null | undefined;
 }
 
 type Answer = { status?: number; body?: unknown; headers?: Record<string, string> } | Error | ((request: SentRequest) => Promise<Response>);
@@ -19,8 +22,9 @@ export const scriptedFetch = (...answers: Answer[]): { fetch: Fetch; sent: SentR
     const request: SentRequest = {
       url,
       method: String(init.method),
-      headers: init.headers as Record<string, string>,
-      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      headers: Object.fromEntries(new Headers(init.headers)),
+      body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : init.body,
+      signal: init.signal,
     };
     sent.push(request);
     const answer = queue.shift();
