@@ -1,82 +1,245 @@
-# Librería oficial de VentiPay para Node.js
-Esta librería provee un acceso conveniente a la API REST de VentiPay para aplicaciones Node.js.
+# Librería oficial de Venti para Node.js
 
-# Instalación
-Instala la librería utilizando tu package manager favorito.
+Acceso a la [API de Venti](https://docs.ventipay.com/) desde aplicaciones Node.js, con tipos de TypeScript, reintentos seguros y verificación de webhooks.
+
+- Sin dependencias.
+- Funciona con `import` y con `require`.
+- Requiere Node.js 20 o superior.
+
+> Esta es la versión 2. Si vienes de la 1.x, revisa [Migrar desde 1.x](#migrar-desde-1x).
+
+## Instalación
+
 ```bash
 npm install @ventipay/ventipay
 # o
 yarn add @ventipay/ventipay
 ```
-**Nota:** La librería requiere Node.js 12+.
-
-# Uso
-La idea de esta librería es reflejar lo más posible el diseño de nuestra [API](https://docs.ventipay.com/) para que, sólo leyendo su [documentación](https://docs.ventipay.com/), puedas entenderla y utilizarla de manera rápida y simple.
-
-Por cada recurso disponible en la API encontrarás un recurso en esta librería y por cada uno de estos recursos encontrarás acciones a ejecutar sobre ellos.
 
 ## Inicio
-El primer paso es requerir la librería y pasarle tu API Key. Puedes obtener una API Key en el [Dashboard](https://dashboard.ventipay.com/) de VentiPay y recuerda que esta puede ser usada en modo [live o test](https://docs.ventipay.com/reference/modes).
+
+Crea el cliente con tu API Key. La obtienes en el [Dashboard](https://dashboard.ventipay.com/) y puede ser de modo [live o test](https://docs.ventipay.com/reference/modes).
 
 ```javascript
-// Requiere la librería y crea el cliente de VentiPay
-const ventipay = require('@ventipay/ventipay')('key_test_...'); // Provee tu API Key de modo live o test como primer parámetro del cliente
+import VentiPay from '@ventipay/ventipay';
+
+const venti = new VentiPay('key_test_...');
 ```
-Ya puedes utilizar la librería y ejecutar acciones sobre los recursos de la API.
+
+Con CommonJS:
+
+```javascript
+const venti = require('@ventipay/ventipay')('key_test_...');
+```
+
+La API Key es secreta: úsala solo en tu servidor y nunca en código que llegue al navegador.
 
 ## Recursos y acciones
-La librería ahora te entrega un listado de recursos de la API con sus respectivas acciones. Un recurso se ve reflejado como una propiedad del cliente recién creado y cada acción como un método asociado a esta propiedad.
 
-### Ejemplo
+Cada recurso de la API es una propiedad del cliente y cada acción es un método. Los nombres siguen la [Referencia de API](https://docs.ventipay.com/reference): `retrieve`, `list`, `create`, `update`, `del` y las acciones propias de cada recurso.
+
 ```javascript
-// Llamando al método retrieve del recurso checkouts y pasando 2 parámetros.
-const checkout = await ventipay.checkouts.retrieve('chk_KaIq81HaHvaPq91c8FaK1ua6R', {
-    expand: ['customer'],
+const checkout = await venti.checkouts.create({
+  currency: 'clp',
+  items: [{ name: 'Pedido #1042', unit_price: 19990, quantity: 1 }],
+  success_url: 'https://tu-tienda.cl/gracias',
 });
 
-// Imprimiendo el atributo id
-console.log(checkout.id);
+console.log(checkout.id, checkout.url);
 ```
 
-En este ejemplo se accede al recurso **checkouts** y al método **retrieve**. El método recibe 2 parámetros: el ID del recurso a obtener y el atributo opcional *expand*. Finalmente, se imprime el atributo *id* del recurso obtenido.
-
-Usualmente los métodos que obtienen o actualizan un recurso (`create`, `update`, etc.) reciben un ID como primer parámetro y opciones como segundo parámetro, en cambio los métodos que listan recursos (`list`) reciben opciones como primer parámetro.
-
-Estas opciones corresponden a los *query params* o *body params* encontrados en la documentación de la API.
-
-## Listado de recursos
-
-La librería expone un recurso por cada objeto de la API REST, con métodos que siguen las acciones de la [Referencia de API](https://docs.ventipay.com/reference) (`retrieve`, `list`, `create`, `update`, `del`, y las acciones propias de cada recurso). Los recursos y métodos disponibles se definen en [`src/resources.js`](src/resources.js).
-
-# Promesas
-
-Los métodos provistos por la librería retornan siempre una Promesa (`Promise`), por lo que puedes utilizar `async/await` o `then/catch` según tu preferencia.
-
-# Errores
-
-Cuando la API responde con un error, la promesa se rechaza con una instancia de `VentiPayError` que incluye los datos de la respuesta:
+Los métodos que actúan sobre un objeto reciben su ID como primer parámetro y los parámetros de la operación como segundo. Los que listan reciben solo los parámetros.
 
 ```javascript
-try {
-  await ventipay.payments.retrieve('pay_inexistente');
-} catch (error) {
-  console.log(error.name); // 'VentiPayNotFoundError'
-  console.log(error.type); // 'invalid_request_error'
-  console.log(error.code); // 'not_found'
-  console.log(error.message); // Mensaje descriptivo entregado por la API
-  console.log(error.status); // 404
-  console.log(error.requestId); // ID de la solicitud, útil al contactar a soporte
+const payment = await venti.payments.retrieve('pay_...');
+const refund = await venti.payments.refund('pay_...', { amount: 5000 });
+```
+
+### Expandir objetos relacionados
+
+Muchos objetos hacen referencia a otros por ID. Con `expand` la respuesta trae el objeto completo en lugar de solo su ID. Está disponible en las operaciones que lo documentan en la referencia, tanto de lectura como de escritura.
+
+```javascript
+const checkout = await venti.checkouts.retrieve('chk_...', { expand: ['customer'] });
+
+console.log(checkout.customer.email);
+```
+
+## Listas y paginación
+
+Una lista se entrega por páginas de hasta 200 objetos (10 por defecto). El método `list` se puede usar de tres formas.
+
+Una página:
+
+```javascript
+const page = await venti.customers.list({ limit: 50 });
+
+console.log(page.data.length, page.has_more);
+```
+
+Todos los objetos, pidiendo las páginas siguientes a medida que se recorren:
+
+```javascript
+for await (const customer of venti.customers.list({ limit: 100 })) {
+  console.log(customer.email);
 }
 ```
 
-# Versionamiento
+Un arreglo con un máximo definido por ti:
 
-Utilizamos [SemVer](https://semver.org) para el versionamiento, por lo que puedes actualizar de manera segura cambios a nivel *minor* y *patch*.
+```javascript
+const customers = await venti.customers.list().toArray({ limit: 1000 });
+```
 
-# Changelog
+Una lista iniciada con `ending_before` se recorre en sentido contrario, hacia el inicio.
 
-Utilizamos la [página de releases](https://github.com/ventipay/ventipay-node/releases) de GitHub para documentar cada release.
+## Reintentos e idempotencia
 
-## License
+La librería reintenta por ti las solicitudes que no alcanzaron a ejecutarse: errores de red, tiempos de espera agotados, respuestas `429`, `502`, `503` y `504`. Lo hace hasta 2 veces, esperando cada vez un poco más.
 
-MIT
+Para que reintentar una escritura sea seguro, cada `POST`, `PUT` y `DELETE` se envía con una clave de idempotencia (`Idempotency-Key`). La API ejecuta la operación una sola vez por clave y, ante un reintento, devuelve la respuesta original en vez de crear un segundo cobro.
+
+Si tu propio sistema puede repetir una operación, por ejemplo al reprocesar un pedido después de una caída, entrega tú la clave:
+
+```javascript
+const checkout = await venti.checkouts.create(
+  { currency: 'clp', items: [{ name: 'Pedido #1042', unit_price: 19990, quantity: 1 }] },
+  { idempotencyKey: 'pedido-1042' },
+);
+```
+
+Ten presente que:
+
+- Una clave vale por 24 horas y pertenece a una sola solicitud. Reutilizarla con otros parámetros responde `idempotency_key_reused`.
+- Las respuestas con error también quedan guardadas. Si una solicitud falló y quieres intentarla de nuevo, usa una clave nueva.
+- Un cargo rechazado o un parámetro inválido no se reintentan: son la respuesta de la API.
+
+## Configuración
+
+```javascript
+const venti = new VentiPay('key_test_...', {
+  baseUrl: 'https://api.ventipay.com/v1', // el servidor; este es el valor por defecto
+  timeout: 30_000, // milisegundos por intento; 60 000 por defecto, 0 para no limitar
+  maxRetries: 3, // reintentos; 2 por defecto, 0 para desactivarlos
+  appInfo: { name: 'mi-plugin', version: '1.2.0' }, // identifica tu integración
+});
+```
+
+`timeout`, `maxRetries`, `idempotencyKey` y `signal` (para cancelar con un `AbortController`) también se pueden indicar por solicitud, como último parámetro de cualquier método.
+
+```javascript
+await venti.payments.retrieve('pay_...', {}, { timeout: 5_000, maxRetries: 0 });
+```
+
+## Errores
+
+Cuando la API responde con un error, la promesa se rechaza con una subclase de `VentiPayError`.
+
+```javascript
+import VentiPay, { VentiPayChargeError, VentiPayInvalidError, VentiPayError } from '@ventipay/ventipay';
+
+try {
+  await venti.payments.authorize('pay_...', { payment_method_id: 'pm_...' });
+} catch (error) {
+  if (error instanceof VentiPayChargeError) {
+    console.log('Cargo rechazado:', error.code); // insufficient_funds, card_limit_exceeded, ...
+  } else if (error instanceof VentiPayInvalidError) {
+    console.log('Solicitud inválida:', error.code, error.detail);
+  } else if (error instanceof VentiPayError) {
+    console.log(error.status, error.type, error.requestId);
+  } else {
+    throw error;
+  }
+}
+```
+
+| Clase | Cuándo ocurre |
+|---|---|
+| `VentiPayAuthError` | La API Key falta, no es válida, expiró o no tiene el permiso necesario. |
+| `VentiPayInvalidError` | Un parámetro no es válido o el estado del objeto no permite la operación. |
+| `VentiPayNotFoundError` | El objeto no existe. Es también un `VentiPayInvalidError`. |
+| `VentiPayRequestError` | La solicitud era válida pero no pudo completarse. |
+| `VentiPayChargeError` | Un cargo fue rechazado. `code` trae el motivo. |
+| `VentiPayIdempotencyError` | La clave de idempotencia está en uso por una solicitud que aún no responde. |
+| `VentiPayRateLimitError` | Demasiadas solicitudes en poco tiempo. |
+| `VentiPayUnknownError` | Algo falló en Venti, o la respuesta no es una que la librería conozca. |
+| `VentiPayConnectionError` | No se pudo conectar con la API. `VentiPayTimeoutError` es el caso en que no respondió a tiempo. |
+| `VentiPaySignatureVerificationError` | La firma de un webhook no corresponde a su contenido. |
+
+Cada error incluye:
+
+- `code`: el código del error. Es el valor para decidir qué hacer en tu código.
+- `message`: la descripción que entrega la API, en español.
+- `type`, `status`, `detail`, `messages`: el tipo de error, el estado HTTP y, cuando aplica, el detalle por campo.
+- `requestId`: el identificador de la solicitud. Inclúyelo si escribes a soporte.
+
+## Webhooks
+
+Venti firma cada webhook con el secreto de tu endpoint y envía la firma en el encabezado `venti-signature`. `constructEvent` verifica la firma y entrega el evento.
+
+La verificación necesita el cuerpo tal como llegó, antes de convertirlo a JSON. Con Express:
+
+```javascript
+import express from 'express';
+import VentiPay from '@ventipay/ventipay';
+
+const venti = new VentiPay(process.env.VENTI_API_KEY);
+const app = express();
+
+app.post('/webhooks/venti', express.raw({ type: 'application/json' }), (req, res) => {
+  let event;
+  try {
+    event = venti.webhooks.constructEvent(req.body, req.headers['venti-signature'], process.env.VENTI_WEBHOOK_SECRET);
+  } catch (error) {
+    return res.status(400).send('Firma inválida');
+  }
+
+  if (event.type === 'checkout.paid') {
+    // event.data es el objeto del evento
+  }
+  return res.sendStatus(200);
+});
+```
+
+Un webhook con más de 5 minutos de antigüedad se rechaza. Puedes cambiar ese margen con `{ tolerance: segundos }` como cuarto parámetro.
+
+Para probar tu endpoint sin esperar un evento real, `venti.webhooks.generateTestHeader(body, secret)` genera un encabezado válido para el cuerpo que le entregues.
+
+## Datos de la respuesta HTTP
+
+Cada objeto devuelto trae la propiedad `lastResponse`, que no aparece al serializarlo:
+
+```javascript
+const customer = await venti.customers.retrieve('cus_...');
+
+customer.lastResponse.status; // 200
+customer.lastResponse.requestId; // identificador de la solicitud
+customer.lastResponse.idempotentReplayed; // true si es la respuesta guardada de una solicitud anterior
+```
+
+## TypeScript
+
+La librería está escrita en TypeScript e incluye sus tipos: parámetros y respuestas de cada operación, errores y opciones. Se generan desde la especificación OpenAPI de la API, por lo que corresponden a lo que la API recibe y entrega.
+
+```typescript
+import VentiPay, { type WebhookEvent } from '@ventipay/ventipay';
+```
+
+## Migrar desde 1.x
+
+La forma de usar los recursos no cambia: `venti.checkouts.create(...)`, `venti.payments.retrieve(...)` y los demás métodos conservan sus nombres y parámetros. `require('@ventipay/ventipay')('key_...')` también sigue funcionando.
+
+Lo que sí cambia:
+
+- **Node.js 20 o superior.** La 1.x aceptaba Node.js 12.
+- **Los errores se exportan como clases.** Conservan sus nombres de la 1.x (`VentiPayChargeError`, `VentiPayInvalidError`, ...), así que una comparación por `error.name` sigue funcionando; ahora también puedes usar `instanceof`. Se agregan `VentiPayConnectionError`, `VentiPayTimeoutError` y `VentiPaySignatureVerificationError`.
+- **Las escrituras llevan clave de idempotencia y se reintentan.** Si no quieres reintentos, usa `maxRetries: 0`.
+- **`list` permite recorrer todas las páginas** con `for await`. `await venti.x.list()` sigue devolviendo una página.
+- **Ya no depende de axios.** Usa el `fetch` de Node.js; puedes entregar el tuyo con la opción `fetch`.
+- **`baseUrl` reemplaza a `host`, `port` y `schema`.** Las tres opciones antiguas se siguen aceptando, pero están en desuso.
+- **Los filtros de fecha se envían en formato ISO 8601** cuando entregas un `Date`.
+
+## Soporte
+
+- [Documentación de la API](https://docs.ventipay.com/)
+- [Reportar un problema](https://github.com/ventipay/ventipay-node/issues)

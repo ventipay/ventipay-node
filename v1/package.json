@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "commonjs",
+  "description": "The 1.x implementation, kept on this branch as the reference for resource and method names while 2.x is generated. Not published."
+}
