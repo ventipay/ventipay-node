@@ -2,8 +2,9 @@ import { VentiPayError } from './errors.ts';
 
 /**
  * Query strings the way the API reads them: lists as `key[]=a&key[]=b`,
- * nested objects as `key[sub]=value`, dates as ISO 8601. `undefined` and
- * `null` are left out. Anything else that is not a plain value is refused: a
+ * nested objects as `key[sub]=value`, dates as ISO 8601. An object or a list
+ * inside a list takes its position (`key[0][sub]=value`), so each one stays
+ * apart from the next. `undefined` and `null` are left out. Anything else that is not a plain value is refused: a
  * filter that silently disappears returns a list nobody asked for.
  */
 type QueryValue = string | number | boolean | Date | null | undefined | QueryValue[] | { [key: string]: QueryValue };
@@ -22,9 +23,10 @@ const append = (pairs: string[], key: string, value: QueryValue): void => {
     return;
   }
   if (Array.isArray(value)) {
-    for (const item of value) {
-      append(pairs, `${key}[]`, item);
-    }
+    value.forEach((item, index) => {
+      const isNested = typeof item === 'object' && item !== null && !(item instanceof Date);
+      append(pairs, isNested ? `${key}[${index}]` : `${key}[]`, item);
+    });
     return;
   }
   if (value instanceof Date) {

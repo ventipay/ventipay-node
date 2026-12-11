@@ -7,6 +7,8 @@ import {
   VentiPayError,
   errorFromResponse,
 } from './errors.ts';
+import { resolvePath } from './params.ts';
+import type { PathTemplate } from './params.ts';
 import { serializeQuery } from './query.ts';
 import type { Query } from './query.ts';
 import { VERSION } from '../version.ts';
@@ -105,6 +107,13 @@ const checkTimeout = (timeout: number): number => {
   return timeout;
 };
 
+const checkMaxRetries = (maxRetries: number): number => {
+  if (!Number.isInteger(maxRetries) || maxRetries < 0) {
+    invalid('maxRetries must be a whole number, 0 or more (0 never retries)');
+  }
+  return maxRetries;
+};
+
 const checkHeaderValue = (name: string, value: string): string => {
   if (typeof value !== 'string' || !HEADER_SAFE.test(value)) {
     invalid(`${name} must be a non-empty string of printable ASCII characters`);
@@ -154,6 +163,8 @@ const parse = (text: string): unknown => {
   }
 };
 
+const NO_CONTENT = 204;
+
 const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> => new Promise((resolve, reject) => {
   if (signal?.aborted) {
     reject(signal.reason);
@@ -191,7 +202,7 @@ export class APIClient {
     }
     this.baseUrl = baseUrlOf(options);
     this.timeout = checkTimeout(options.timeout ?? DEFAULT_TIMEOUT_MS);
-    this.maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
+    this.maxRetries = checkMaxRetries(options.maxRetries ?? DEFAULT_MAX_RETRIES);
     this.#authorization = `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}`;
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     const app = options.appInfo
@@ -200,15 +211,15 @@ export class APIClient {
     this.#userAgent = `ventipay-node/${VERSION} node/${process.versions.node}${app}`;
   }
 
-  async request<T>(method: HTTPMethod, path: string, params: RequestParams = {}): Promise<WithResponse<T>> {
+  async request<T>(method: HTTPMethod, path: string | PathTemplate, params: RequestParams = {}): Promise<WithResponse<T>> {
     const isWrite = method !== 'GET';
     if (!isWrite && params.body !== undefined) {
       invalid('A GET request cannot carry a body: pass its parameters as query');
     }
     const timeout = checkTimeout(params.timeout ?? this.timeout);
-    const maxRetries = params.maxRetries ?? this.maxRetries;
+    const maxRetries = checkMaxRetries(params.maxRetries ?? this.maxRetries);
     const query = serializeQuery(params.query);
-    const url = `${this.baseUrl}${path}${query ? `?${query}` : ''}`;
+    const url = `${this.baseUrl}${resolvePath(path)}${query ? `?${query}` : ''}`;
 
     const headers = new Headers({
       Accept: 'application/json',
@@ -222,12 +233,13 @@ export class APIClient {
     // A form (file uploads) goes as it is: fetch writes its multipart header.
     const isForm = typeof FormData !== 'undefined' && params.body instanceof FormData;
     const body = params.body === undefined || isForm ? (params.body as FormData | undefined) : JSON.stringify(params.body);
-    if (body !== undefined && !isForm) {
+    if (body !== undefined && !isForm && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
     if (isWrite) {
       // One key for every attempt of this call: that is what makes retrying it safe.
-      const idempotencyKey = params.idempotencyKey ?? randomUUID();
+      // A caller that set the header itself named the key just the same.
+      const idempotencyKey = params.idempotencyKey ?? headers.get('Idempotency-Key') ?? randomUUID();
       if (idempotencyKey.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
         invalid(`idempotencyKey must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters`);
       }
@@ -256,7 +268,7 @@ export class APIClient {
 
       if (answer) {
         if (answer.ok) {
-          return this.#withResponse<T>(answer.body, answer.status, answer.headers);
+          return this.#withResponse<T>(method, answer);
         }
         const failure = errorFromResponse(answer.status, answer.body, answer.headers);
         const keyInUse = failure.code === IDEMPOTENCY_KEY_IN_USE;
@@ -337,10 +349,20 @@ export class APIClient {
     }
   }
 
-  #withResponse<T>(parsed: unknown, status: number, headers: Record<string, string>): WithResponse<T> {
-    // Every documented operation answers with a JSON object or list; a bare
-    // value still gets its response metadata by being wrapped.
-    const value = (typeof parsed === 'object' && parsed !== null ? parsed : { value: parsed }) as T;
+  #withResponse<T>(method: HTTPMethod, { status, headers, body }: Answer): WithResponse<T> {
+    // The API answers a success with a JSON object. Anything else under a 2xx (a
+    // page of a proxy, an answer cut short) is not the object the caller was
+    // promised, and passing it on as one would hide that until a field is read.
+    const parsed = body === undefined && status === NO_CONTENT ? {} : body;
+    if (typeof parsed !== 'object' || parsed === null) {
+      throw new VentiPayUnknownError({
+        message: `The Venti API answered ${status} with a body that is not JSON${method === 'GET' ? '' : '. The operation may have been carried out'}`,
+        status,
+        requestId: headers['x-request-id'],
+        headers,
+      });
+    }
+    const value = parsed as T;
     const lastResponse: LastResponse = {
       status,
       headers,

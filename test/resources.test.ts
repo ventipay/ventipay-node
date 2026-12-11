@@ -13,14 +13,15 @@ interface LegacyResource { name: string; methods: LegacyMethod[] }
 
 const { files, operations, sessionOnly } = generate();
 
-// An operation that asks for a session cannot be called with an API key: the
-// method 1.x had for it never worked, and 2.x does not have it.
-const asksForSession = (legacyMethod: LegacyMethod): boolean => sessionOnly.some(({ method, route }) => (
-  method === legacyMethod.method && route === `/${legacyMethod.path.replace('[0]', '{id}')}`
-));
+// The two methods of 1.x that 2.x leaves behind: both ask for the payer's session
+// in their wallet, which an API key is not, so neither ever worked.
+const DROPPED = ['financial_accounts.repaymentCheckout', 'statements.repaymentCheckout'];
 
 const everyLegacy = createRequire(import.meta.url)('../v1/resources.js') as LegacyResource[];
-const legacy = everyLegacy.map((resource) => ({ ...resource, methods: resource.methods.filter((method) => !asksForSession(method)) }));
+const legacy = everyLegacy.map((resource) => ({
+  ...resource,
+  methods: resource.methods.filter((method) => !DROPPED.includes(`${resource.name}.${method.name}`)),
+}));
 
 const client = (...answers: Parameters<typeof scriptedFetch>) => {
   const { fetch, sent } = scriptedFetch(...answers);
@@ -33,23 +34,19 @@ test('src/generated is what the generator writes from openapi/venti.json (run `y
   }
 });
 
-test('every resource and method of 1.x is still there, under the same name', () => {
+test('every resource and method of 1.x is still there, under the same name, but the two that never worked', () => {
   const venti = new VentiPay('key_test') as unknown as Record<string, Record<string, unknown>>;
-  const missing = legacy.flatMap((resource) => resource.methods
+  const missing = everyLegacy.flatMap((resource) => resource.methods
     .filter((method) => typeof venti[resource.name]?.[method.name] !== 'function')
     .map((method) => `${resource.name}.${method.name}`));
 
-  assert.deepEqual(missing, []);
+  assert.deepEqual(missing, DROPPED);
 });
 
-test('an operation that asks for a session has no method, and those are the only 1.x methods gone', () => {
-  assert.ok(sessionOnly.length > 0);
+test('an operation that asks for a session has no method', () => {
   for (const { method, route } of sessionOnly) {
     assert.ok(!operations.some((operation) => operation.method === method && operation.route === route), `${method} ${route}`);
   }
-
-  const dropped = everyLegacy.flatMap((resource) => resource.methods.filter(asksForSession).map((method) => `${resource.name}.${method.name}`));
-  assert.deepEqual(dropped, ['financial_accounts.repaymentCheckout', 'statements.repaymentCheckout']);
 });
 
 test('the one 1.x method the document does not describe is still there, untyped', () => {
@@ -107,6 +104,15 @@ test('a write puts what the API reads from the query there, and the rest in the 
   assert.equal(sent[1].body, undefined);
 });
 
+test('a write whose reference names no body still sends as the body what is not for the query, as 1.x did', async () => {
+  const { venti, sent } = client({ body: { id: 'sub_1', object: 'subscription' } });
+
+  await venti.subscriptions.suspend('sub_1', { expand: ['customer'], reason: 'fraud' } as { expand: string[] });
+
+  assert.equal(sent[0]?.url, 'https://api.ventipay.com/v1/subscriptions/sub_1/suspend?expand%5B%5D=customer');
+  assert.deepEqual(sent[0].body, { reason: 'fraud' });
+});
+
 test('a delete sends in the body what the API reads from the body', async () => {
   const { venti, sent } = client({ body: { id: 'sub_1', object: 'subscription' } }, { body: { id: 'wh_1', object: 'webhook' } });
 
@@ -157,12 +163,21 @@ test('an id is escaped before it goes into the path', async () => {
   assert.equal(new URL(String(sent[0]?.url)).pathname, '/v1/payments/pay_1%2F..%2F..%2Fcustomers');
 });
 
-test('an id that is missing is refused before any request, instead of asking for the list', () => {
+test('an id that would ask for something else is refused before any request: the call rejects like any other', async () => {
   const { venti, sent } = client();
 
-  assert.throws(() => venti.checkouts.retrieve(''), /An id is required/);
-  assert.throws(() => venti.checkouts.cancel(undefined as unknown as string), /An id is required/);
+  // Empty, the path is the list's. A dot or two are resolved away by the URL, to the list or to another resource.
+  await assert.rejects(venti.checkouts.retrieve(''), /An id is required/);
+  await assert.rejects(venti.checkouts.cancel(undefined as unknown as string), /An id is required/);
+  await assert.rejects(venti.checkouts.retrieve('.'), /"\." is not an id/);
+  await assert.rejects(venti.payments.refund('..', { amount: 5000 }), /"\.\." is not an id/);
+  await assert.rejects(venti.customers.listPaymentMethods('..').then(), /"\.\." is not an id/);
+  await assert.rejects(venti.customers.listPaymentMethods('').toArray({ limit: 5 }), /An id is required/);
   assert.equal(sent.length, 0);
+
+  // A mistake in one call of several is that call's, and the others are answered.
+  const settled = await Promise.allSettled([venti.checkouts.retrieve('')]);
+  assert.equal(settled[0].status, 'rejected');
 });
 
 test('options are always the last argument, with or without parameters', async () => {

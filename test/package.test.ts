@@ -86,6 +86,23 @@ test('require gives a client called plainly, as in 1.x, or with new', () => {
   assert.equal(output, 'true 0 true true true function VentiPayChargeError true true');
 });
 
+test('a class that extends what require gives is a client with its own methods', () => {
+  const output = run([], `
+    const ventipay = require('@ventipay/ventipay');
+    class Venti extends ventipay {
+      account() { return typeof this.checkouts.create; }
+    }
+    const venti = new Venti('key_test', { maxRetries: 1 });
+    console.log([venti instanceof Venti, venti instanceof ventipay.VentiPay, venti.account(), venti.maxRetries].join(' '));
+  `);
+
+  assert.equal(output, 'true true function 1');
+});
+
+test('the built package works with nothing but itself', () => {
+  assert.match(execFileSync(process.execPath, ['scripts/smoke.mjs'], { cwd: root, encoding: 'utf8' }), /^The built package works/);
+});
+
 test('import gives the class as the default export, with the named exports beside it', () => {
   const output = run(['--input-type=module'], `
     import VentiPay, { VentiPayError, VERSION, webhooks } from '@ventipay/ventipay';
@@ -107,6 +124,15 @@ const COMMONJS_CONSUMER = `
   export const isDeclined = (error: unknown): boolean => error instanceof ventipay.VentiPayChargeError;
 `;
 
+// The named exports read off the whole module, which older code and some compilers' output do.
+const NAMESPACE_CONSUMER = `
+  import * as ventipay from '@ventipay/ventipay';
+
+  const venti: ventipay.VentiPay = new ventipay.VentiPay('key_test');
+  export const isDeclined = (error: unknown): boolean => error instanceof ventipay.VentiPayChargeError;
+  export const event: ventipay.WebhookEvent = venti.webhooks.constructEvent('{}', 't=1,v1=00', 'whsec_test');
+`;
+
 const MODULE_CONSUMER = `
   import VentiPay, { VentiPayChargeError, webhooks } from '@ventipay/ventipay';
   import type { Checkout, ClientOptions, WebhookEvent } from '@ventipay/ventipay';
@@ -124,6 +150,11 @@ test('a TypeScript project finds the types whichever way it resolves modules', (
   assert.deepEqual(compile('node16.cts', COMMONJS_CONSUMER, { module: ts.ModuleKind.Node16 }), []);
   assert.deepEqual(compile('node16.mts', MODULE_CONSUMER, { module: ts.ModuleKind.Node16 }), []);
   assert.deepEqual(compile('bundler.ts', MODULE_CONSUMER, { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler }), []);
+
+  const node10 = { module: ts.ModuleKind.CommonJS, moduleResolution: ts.ModuleResolutionKind.Node10 };
+  assert.deepEqual(compile('namespace-node10.ts', NAMESPACE_CONSUMER, { ...node10, esModuleInterop: true }), []);
+  assert.deepEqual(compile('namespace-node16.cts', NAMESPACE_CONSUMER, { module: ts.ModuleKind.Node16 }), []);
+  assert.deepEqual(compile('namespace-node16.mts', NAMESPACE_CONSUMER, { module: ts.ModuleKind.Node16 }), []);
 
   // And a mistake is still one: the types are really there, not \`any\`.
   assert.match(String(compile('mistake.mts', `${MODULE_CONSUMER}\n  void venti.checkouts.retrieve(42);`, { module: ts.ModuleKind.Node16 })), /number.*not assignable.*string/);

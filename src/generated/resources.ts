@@ -3,7 +3,7 @@
 import { APIClient } from '../core/client.ts';
 import type { RequestOptions, WithResponse } from '../core/client.ts';
 import { ListPromise } from '../core/pagination.ts';
-import { pathSegment, splitParams } from '../core/params.ts';
+import { path, splitParams } from '../core/params.ts';
 import type { Query } from '../core/query.ts';
 import type * as T from './types.ts';
 
@@ -44,7 +44,7 @@ export class Customers {
    * `GET /customers/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Customer>> {
-    return this.#client.request<T.Customer>('GET', `/customers/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Customer>('GET', path`/customers/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -55,7 +55,7 @@ export class Customers {
    * `PUT /customers/{id}`
    */
   update(id: string, params?: T.CustomersUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Customer>> {
-    return this.#client.request<T.Customer>('PUT', `/customers/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Customer>('PUT', path`/customers/${id}`, { ...options, body: params });
   }
 
   /**
@@ -66,7 +66,7 @@ export class Customers {
    * `GET /customers/{id}/payment_methods`
    */
   listPaymentMethods(id: string, params?: T.CustomersListPaymentMethodsParams, options?: RequestOptions): ListPromise<T.PaymentMethod> {
-    return new ListPromise<T.PaymentMethod>(this.#client, `/customers/${pathSegment(id)}/payment_methods`, params as Query | undefined, options);
+    return new ListPromise<T.PaymentMethod>(this.#client, path`/customers/${id}/payment_methods`, params as Query | undefined, options);
   }
 
   /**
@@ -77,7 +77,7 @@ export class Customers {
    * `POST /customers/{id}/profile/identity/verify`
    */
   verifyIdentity(id: string, params: T.CustomersVerifyIdentityParams, options?: RequestOptions): Promise<WithResponse<T.CustomerIdentityVerification>> {
-    return this.#client.request<T.CustomerIdentityVerification>('POST', `/customers/${pathSegment(id)}/profile/identity/verify`, { ...options, body: params });
+    return this.#client.request<T.CustomerIdentityVerification>('POST', path`/customers/${id}/profile/identity/verify`, { ...options, body: params });
   }
 }
 
@@ -107,7 +107,7 @@ export class Mandates {
    * `GET /mandates/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Mandate>> {
-    return this.#client.request<T.Mandate>('GET', `/mandates/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Mandate>('GET', path`/mandates/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -137,7 +137,7 @@ export class Disputes {
    * `GET /disputes/{id}`
    */
   retrieve(id: string, params?: T.DisputesRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Dispute>> {
-    return this.#client.request<T.Dispute>('GET', `/disputes/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Dispute>('GET', path`/disputes/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -148,7 +148,7 @@ export class Disputes {
    * `POST /disputes/{id}/upload`
    */
   uploadEvidence(id: string, params: FormData, options?: RequestOptions): Promise<WithResponse<T.DisputeActionResult>> {
-    return this.#client.request<T.DisputeActionResult>('POST', `/disputes/${pathSegment(id)}/upload`, { ...options, body: params });
+    return this.#client.request<T.DisputeActionResult>('POST', path`/disputes/${id}/upload`, { ...options, body: params });
   }
 
   /**
@@ -159,7 +159,7 @@ export class Disputes {
    * `POST /disputes/{id}/confirm`
    */
   confirm(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.DisputeActionResult>> {
-    return this.#client.request<T.DisputeActionResult>('POST', `/disputes/${pathSegment(id)}/confirm`, { ...options, body: params });
+    return this.#client.request<T.DisputeActionResult>('POST', path`/disputes/${id}/confirm`, { ...options, body: params });
   }
 }
 
@@ -189,7 +189,7 @@ export class Events {
    * `GET /events/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Event>> {
-    return this.#client.request<T.Event>('GET', `/events/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Event>('GET', path`/events/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -249,7 +249,7 @@ export class BalanceTransactions {
    * `GET /balance_transactions/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.BalanceTransaction>> {
-    return this.#client.request<T.BalanceTransaction>('GET', `/balance_transactions/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.BalanceTransaction>('GET', path`/balance_transactions/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -301,7 +301,7 @@ export class Payouts {
    * `GET /payouts/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Payout>> {
-    return this.#client.request<T.Payout>('GET', `/payouts/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Payout>('GET', path`/payouts/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -312,7 +312,7 @@ export class Payouts {
    * `GET /payouts/{id}/summary`
    */
   summary(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.PayoutSummary>> {
-    return this.#client.request<T.PayoutSummary>('GET', `/payouts/${pathSegment(id)}/summary`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.PayoutSummary>('GET', path`/payouts/${id}/summary`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -353,7 +353,7 @@ export class BankAccounts {
    * `GET /bank_accounts/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.BankAccount>> {
-    return this.#client.request<T.BankAccount>('GET', `/bank_accounts/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.BankAccount>('GET', path`/bank_accounts/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -364,7 +364,7 @@ export class BankAccounts {
    * `DELETE /bank_accounts/{id}`
    */
   del(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.BankAccount>> {
-    return this.#client.request<T.BankAccount>('DELETE', `/bank_accounts/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.BankAccount>('DELETE', path`/bank_accounts/${id}`, { ...options, body: params });
   }
 }
 
@@ -405,7 +405,7 @@ export class Programs {
    * `GET /programs/{id}`
    */
   retrieve(id: string, params?: T.ProgramsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Program>> {
-    return this.#client.request<T.Program>('GET', `/programs/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Program>('GET', path`/programs/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -416,7 +416,7 @@ export class Programs {
    * `PUT /programs/{id}`
    */
   update(id: string, params?: T.ProgramsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Program>> {
-    return this.#client.request<T.Program>('PUT', `/programs/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Program>('PUT', path`/programs/${id}`, { ...options, body: params });
   }
 }
 
@@ -457,7 +457,7 @@ export class FinancialAccounts {
    * `GET /financial_accounts/{id}`
    */
   retrieve(id: string, params?: T.FinancialAccountsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.FinancialAccount>> {
-    return this.#client.request<T.FinancialAccount>('GET', `/financial_accounts/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.FinancialAccount>('GET', path`/financial_accounts/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -468,7 +468,7 @@ export class FinancialAccounts {
    * `PUT /financial_accounts/{id}`
    */
   update(id: string, params?: T.FinancialAccountsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.FinancialAccount>> {
-    return this.#client.request<T.FinancialAccount>('PUT', `/financial_accounts/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.FinancialAccount>('PUT', path`/financial_accounts/${id}`, { ...options, body: params });
   }
 }
 
@@ -517,7 +517,7 @@ export class Statements {
    * `GET /statements/{id}`
    */
   retrieve(id: string, params?: T.StatementsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Statement>> {
-    return this.#client.request<T.Statement>('GET', `/statements/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Statement>('GET', path`/statements/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -558,7 +558,7 @@ export class Loans {
    * `GET /loans/{id}`
    */
   retrieve(id: string, params?: T.LoansRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Loan>> {
-    return this.#client.request<T.Loan>('GET', `/loans/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Loan>('GET', path`/loans/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -569,7 +569,7 @@ export class Loans {
    * `POST /loans/{id}/authorize`
    */
   authorize(id: string, params: T.LoansAuthorizeParams, options?: RequestOptions): Promise<WithResponse<T.Loan>> {
-    return this.#client.request<T.Loan>('POST', `/loans/${pathSegment(id)}/authorize`, { ...options, body: params });
+    return this.#client.request<T.Loan>('POST', path`/loans/${id}/authorize`, { ...options, body: params });
   }
 
   /**
@@ -580,7 +580,7 @@ export class Loans {
    * `POST /loans/{id}/refund`
    */
   refund(id: string, params?: T.LoansRefundParams, options?: RequestOptions): Promise<WithResponse<T.Loan>> {
-    return this.#client.request<T.Loan>('POST', `/loans/${pathSegment(id)}/refund`, { ...options, body: params });
+    return this.#client.request<T.Loan>('POST', path`/loans/${id}/refund`, { ...options, body: params });
   }
 
   /**
@@ -591,7 +591,7 @@ export class Loans {
    * `GET /loans/{id}/installments_preview`
    */
   previewInstallments(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.LoanInstallmentsPreview>> {
-    return this.#client.request<T.LoanInstallmentsPreview>('GET', `/loans/${pathSegment(id)}/installments_preview`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.LoanInstallmentsPreview>('GET', path`/loans/${id}/installments_preview`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -602,7 +602,7 @@ export class Loans {
    * `GET /loans/{id}/surcharges_preview`
    */
   previewSurcharges(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.LoanSurchargesPreview>> {
-    return this.#client.request<T.LoanSurchargesPreview>('GET', `/loans/${pathSegment(id)}/surcharges_preview`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.LoanSurchargesPreview>('GET', path`/loans/${id}/surcharges_preview`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -632,7 +632,7 @@ export class Installments {
    * `GET /installments/{id}`
    */
   retrieve(id: string, params?: T.InstallmentsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Installment>> {
-    return this.#client.request<T.Installment>('GET', `/installments/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Installment>('GET', path`/installments/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -643,7 +643,7 @@ export class Installments {
    * `PUT /installments/{id}`
    */
   update(id: string, params?: T.InstallmentsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Installment>> {
-    return this.#client.request<T.Installment>('PUT', `/installments/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Installment>('PUT', path`/installments/${id}`, { ...options, body: params });
   }
 
   /**
@@ -654,7 +654,7 @@ export class Installments {
    * `POST /installments/{id}/authorize`
    */
   authorize(id: string, params?: T.InstallmentsAuthorizeParams, options?: RequestOptions): Promise<WithResponse<T.Charge>> {
-    return this.#client.request<T.Charge>('POST', `/installments/${pathSegment(id)}/authorize`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Charge>('POST', path`/installments/${id}/authorize`, { ...options, ...splitParams(params, ['expand']) });
   }
 }
 
@@ -722,7 +722,7 @@ export class PaymentMethods {
    * `GET /payment_methods/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.PaymentMethod>> {
-    return this.#client.request<T.PaymentMethod>('GET', `/payment_methods/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.PaymentMethod>('GET', path`/payment_methods/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -763,7 +763,7 @@ export class SetupIntents {
    * `GET /setup_intents/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.SetupIntent>> {
-    return this.#client.request<T.SetupIntent>('GET', `/setup_intents/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.SetupIntent>('GET', path`/setup_intents/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -774,7 +774,7 @@ export class SetupIntents {
    * `PUT /setup_intents/{id}`
    */
   update(id: string, params?: T.SetupIntentsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.SetupIntent>> {
-    return this.#client.request<T.SetupIntent>('PUT', `/setup_intents/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.SetupIntent>('PUT', path`/setup_intents/${id}`, { ...options, body: params });
   }
 
   /**
@@ -785,7 +785,7 @@ export class SetupIntents {
    * `DELETE /setup_intents/{id}`
    */
   del(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.SetupIntent>> {
-    return this.#client.request<T.SetupIntent>('DELETE', `/setup_intents/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.SetupIntent>('DELETE', path`/setup_intents/${id}`, { ...options, body: params });
   }
 
   /**
@@ -796,7 +796,7 @@ export class SetupIntents {
    * `POST /setup_intents/{id}/cancel`
    */
   cancel(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.SetupIntent>> {
-    return this.#client.request<T.SetupIntent>('POST', `/setup_intents/${pathSegment(id)}/cancel`, { ...options, body: params });
+    return this.#client.request<T.SetupIntent>('POST', path`/setup_intents/${id}/cancel`, { ...options, body: params });
   }
 }
 
@@ -837,7 +837,7 @@ export class Checkouts {
    * `GET /checkouts/{id}`
    */
   retrieve(id: string, params?: T.CheckoutsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Checkout>> {
-    return this.#client.request<T.Checkout>('GET', `/checkouts/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Checkout>('GET', path`/checkouts/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -848,7 +848,7 @@ export class Checkouts {
    * `PUT /checkouts/{id}`
    */
   update(id: string, params?: T.CheckoutsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Checkout>> {
-    return this.#client.request<T.Checkout>('PUT', `/checkouts/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Checkout>('PUT', path`/checkouts/${id}`, { ...options, body: params });
   }
 
   /**
@@ -859,7 +859,7 @@ export class Checkouts {
    * `POST /checkouts/{id}/coupon`
    */
   applyCoupon(id: string, params: T.CheckoutsApplyCouponParams, options?: RequestOptions): Promise<WithResponse<T.Discount>> {
-    return this.#client.request<T.Discount>('POST', `/checkouts/${pathSegment(id)}/coupon`, { ...options, body: params });
+    return this.#client.request<T.Discount>('POST', path`/checkouts/${id}/coupon`, { ...options, body: params });
   }
 
   /**
@@ -870,7 +870,7 @@ export class Checkouts {
    * `POST /checkouts/{id}/refund`
    */
   refund(id: string, params?: T.CheckoutsRefundParams, options?: RequestOptions): Promise<WithResponse<T.CheckoutPublic>> {
-    return this.#client.request<T.CheckoutPublic>('POST', `/checkouts/${pathSegment(id)}/refund`, { ...options, body: params });
+    return this.#client.request<T.CheckoutPublic>('POST', path`/checkouts/${id}/refund`, { ...options, body: params });
   }
 
   /**
@@ -881,7 +881,7 @@ export class Checkouts {
    * `POST /checkouts/{id}/cancel`
    */
   cancel(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Checkout>> {
-    return this.#client.request<T.Checkout>('POST', `/checkouts/${pathSegment(id)}/cancel`, { ...options, body: params });
+    return this.#client.request<T.Checkout>('POST', path`/checkouts/${id}/cancel`, { ...options, body: params });
   }
 }
 
@@ -924,7 +924,7 @@ export class Payments {
    * `GET /payments/{id}`
    */
   retrieve(id: string, params?: T.PaymentsRetrieveParams, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('GET', `/payments/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Payment>('GET', path`/payments/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -935,7 +935,7 @@ export class Payments {
    * `PUT /payments/{id}`
    */
   update(id: string, params?: T.PaymentsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('PUT', `/payments/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Payment>('PUT', path`/payments/${id}`, { ...options, body: params });
   }
 
   /**
@@ -946,7 +946,7 @@ export class Payments {
    * `POST /payments/{id}/authorize`
    */
   authorize(id: string, params: T.PaymentsAuthorizeParams, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('POST', `/payments/${pathSegment(id)}/authorize`, { ...options, body: params });
+    return this.#client.request<T.Payment>('POST', path`/payments/${id}/authorize`, { ...options, body: params });
   }
 
   /**
@@ -959,7 +959,7 @@ export class Payments {
    * `POST /payments/{id}/capture`
    */
   capture(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('POST', `/payments/${pathSegment(id)}/capture`, { ...options, body: params });
+    return this.#client.request<T.Payment>('POST', path`/payments/${id}/capture`, { ...options, body: params });
   }
 
   /**
@@ -970,7 +970,7 @@ export class Payments {
    * `POST /payments/{id}/refund`
    */
   refund(id: string, params?: T.PaymentsRefundParams, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('POST', `/payments/${pathSegment(id)}/refund`, { ...options, body: params });
+    return this.#client.request<T.Payment>('POST', path`/payments/${id}/refund`, { ...options, body: params });
   }
 
   /**
@@ -981,7 +981,7 @@ export class Payments {
    * `POST /payments/{id}/cancel`
    */
   cancel(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Payment>> {
-    return this.#client.request<T.Payment>('POST', `/payments/${pathSegment(id)}/cancel`, { ...options, body: params });
+    return this.#client.request<T.Payment>('POST', path`/payments/${id}/cancel`, { ...options, body: params });
   }
 }
 
@@ -1011,7 +1011,7 @@ export class Refunds {
    * `GET /refunds/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Refund>> {
-    return this.#client.request<T.Refund>('GET', `/refunds/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Refund>('GET', path`/refunds/${id}`, { ...options, query: params as Query | undefined });
   }
 }
 
@@ -1052,7 +1052,7 @@ export class PaymentButtons {
    * `GET /payment_buttons/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.PaymentButton>> {
-    return this.#client.request<T.PaymentButton>('GET', `/payment_buttons/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.PaymentButton>('GET', path`/payment_buttons/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1063,7 +1063,7 @@ export class PaymentButtons {
    * `PUT /payment_buttons/{id}`
    */
   update(id: string, params?: T.PaymentButtonsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.PaymentButton>> {
-    return this.#client.request<T.PaymentButton>('PUT', `/payment_buttons/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.PaymentButton>('PUT', path`/payment_buttons/${id}`, { ...options, body: params });
   }
 }
 
@@ -1104,7 +1104,7 @@ export class Coupons {
    * `GET /coupons/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Coupon>> {
-    return this.#client.request<T.Coupon>('GET', `/coupons/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Coupon>('GET', path`/coupons/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1115,7 +1115,7 @@ export class Coupons {
    * `PUT /coupons/{id}`
    */
   update(id: string, params?: T.CouponsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Coupon>> {
-    return this.#client.request<T.Coupon>('PUT', `/coupons/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Coupon>('PUT', path`/coupons/${id}`, { ...options, body: params });
   }
 }
 
@@ -1156,7 +1156,7 @@ export class Subscriptions {
    * `GET /subscriptions/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('GET', `/subscriptions/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Subscription>('GET', path`/subscriptions/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1167,7 +1167,7 @@ export class Subscriptions {
    * `PUT /subscriptions/{id}`
    */
   update(id: string, params?: T.SubscriptionsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('PUT', `/subscriptions/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Subscription>('PUT', path`/subscriptions/${id}`, { ...options, body: params });
   }
 
   /**
@@ -1178,7 +1178,7 @@ export class Subscriptions {
    * `DELETE /subscriptions/{id}`
    */
   cancel(id: string, params?: T.SubscriptionsCancelParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('DELETE', `/subscriptions/${pathSegment(id)}`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Subscription>('DELETE', path`/subscriptions/${id}`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1189,7 +1189,7 @@ export class Subscriptions {
    * `POST /subscriptions/{id}/start`
    */
   start(id: string, params?: T.SubscriptionsStartParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/subscriptions/${pathSegment(id)}/start`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Subscription>('POST', path`/subscriptions/${id}/start`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1200,7 +1200,7 @@ export class Subscriptions {
    * `POST /subscriptions/{id}/end`
    */
   end(id: string, params?: T.SubscriptionsEndParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/subscriptions/${pathSegment(id)}/end`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Subscription>('POST', path`/subscriptions/${id}/end`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1211,7 +1211,7 @@ export class Subscriptions {
    * `POST /subscriptions/{id}/suspend`
    */
   suspend(id: string, params?: T.SubscriptionsSuspendParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/subscriptions/${pathSegment(id)}/suspend`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Subscription>('POST', path`/subscriptions/${id}/suspend`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1222,7 +1222,7 @@ export class Subscriptions {
    * `POST /subscriptions/{id}/unsuspend`
    */
   unsuspend(id: string, params?: T.SubscriptionsUnsuspendParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/subscriptions/${pathSegment(id)}/unsuspend`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Subscription>('POST', path`/subscriptions/${id}/unsuspend`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1233,7 +1233,7 @@ export class Subscriptions {
    * `POST /subscriptions/{id}/reactivate`
    */
   reactivate(id: string, params?: T.SubscriptionsReactivateParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/subscriptions/${pathSegment(id)}/reactivate`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Subscription>('POST', path`/subscriptions/${id}/reactivate`, { ...options, ...splitParams(params, ['expand']) });
   }
 }
 
@@ -1274,7 +1274,7 @@ export class Invoices {
    * `GET /invoices/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('GET', `/invoices/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Invoice>('GET', path`/invoices/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1285,7 +1285,7 @@ export class Invoices {
    * `PUT /invoices/{id}`
    */
   update(id: string, params?: T.InvoicesUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('PUT', `/invoices/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Invoice>('PUT', path`/invoices/${id}`, { ...options, body: params });
   }
 
   /**
@@ -1296,7 +1296,7 @@ export class Invoices {
    * `POST /invoices/{id}/finalize`
    */
   finalize(id: string, params?: T.InvoicesFinalizeParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('POST', `/invoices/${pathSegment(id)}/finalize`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Invoice>('POST', path`/invoices/${id}/finalize`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1307,7 +1307,7 @@ export class Invoices {
    * `POST /invoices/{id}/mark_uncollectible`
    */
   markUncollectible(id: string, params?: T.InvoicesMarkUncollectibleParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('POST', `/invoices/${pathSegment(id)}/mark_uncollectible`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Invoice>('POST', path`/invoices/${id}/mark_uncollectible`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1318,7 +1318,7 @@ export class Invoices {
    * `POST /invoices/{id}/void`
    */
   void(id: string, params?: T.InvoicesVoidParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('POST', `/invoices/${pathSegment(id)}/void`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Invoice>('POST', path`/invoices/${id}/void`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1329,7 +1329,7 @@ export class Invoices {
    * `POST /invoices/{id}/authorize`
    */
   authorize(id: string, params?: T.InvoicesAuthorizeParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('POST', `/invoices/${pathSegment(id)}/authorize`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Invoice>('POST', path`/invoices/${id}/authorize`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1340,7 +1340,7 @@ export class Invoices {
    * `POST /invoices/{id}/send`
    */
   send(id: string, params?: T.InvoicesSendParams, options?: RequestOptions): Promise<WithResponse<T.Invoice>> {
-    return this.#client.request<T.Invoice>('POST', `/invoices/${pathSegment(id)}/send`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Invoice>('POST', path`/invoices/${id}/send`, { ...options, ...splitParams(params, ['expand']) });
   }
 
   /**
@@ -1349,7 +1349,7 @@ export class Invoices {
    * `POST /invoices/{id}/pay`
    */
   pay(id: string, params?: Record<string, unknown>, options?: RequestOptions): Promise<WithResponse<unknown>> {
-    return this.#client.request<unknown>('POST', `/invoices/${pathSegment(id)}/pay`, { ...options, body: params });
+    return this.#client.request<unknown>('POST', path`/invoices/${id}/pay`, { ...options, body: params });
   }
 }
 
@@ -1390,7 +1390,7 @@ export class Plans {
    * `GET /plans/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Plan>> {
-    return this.#client.request<T.Plan>('GET', `/plans/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Plan>('GET', path`/plans/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1401,7 +1401,7 @@ export class Plans {
    * `PUT /plans/{id}`
    */
   update(id: string, params?: T.PlansUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Plan>> {
-    return this.#client.request<T.Plan>('PUT', `/plans/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Plan>('PUT', path`/plans/${id}`, { ...options, body: params });
   }
 
   /**
@@ -1412,7 +1412,7 @@ export class Plans {
    * `POST /plans/{id}/subscription`
    */
   createSubscription(id: string, params?: T.PlansCreateSubscriptionParams, options?: RequestOptions): Promise<WithResponse<T.Subscription>> {
-    return this.#client.request<T.Subscription>('POST', `/plans/${pathSegment(id)}/subscription`, { ...options, ...splitParams(params, ['expand']) });
+    return this.#client.request<T.Subscription>('POST', path`/plans/${id}/subscription`, { ...options, ...splitParams(params, ['expand']) });
   }
 }
 
@@ -1453,7 +1453,7 @@ export class Products {
    * `GET /products/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Product>> {
-    return this.#client.request<T.Product>('GET', `/products/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Product>('GET', path`/products/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1464,7 +1464,7 @@ export class Products {
    * `PUT /products/{id}`
    */
   update(id: string, params?: T.ProductsUpdateParams, options?: RequestOptions): Promise<WithResponse<T.Product>> {
-    return this.#client.request<T.Product>('PUT', `/products/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Product>('PUT', path`/products/${id}`, { ...options, body: params });
   }
 }
 
@@ -1505,7 +1505,7 @@ export class TaxRates {
    * `GET /tax_rates/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.TaxRate>> {
-    return this.#client.request<T.TaxRate>('GET', `/tax_rates/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.TaxRate>('GET', path`/tax_rates/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1516,7 +1516,7 @@ export class TaxRates {
    * `PUT /tax_rates/{id}`
    */
   update(id: string, params?: T.TaxRatesUpdateParams, options?: RequestOptions): Promise<WithResponse<T.TaxRate>> {
-    return this.#client.request<T.TaxRate>('PUT', `/tax_rates/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.TaxRate>('PUT', path`/tax_rates/${id}`, { ...options, body: params });
   }
 }
 
@@ -1557,7 +1557,7 @@ export class Webhooks {
    * `GET /webhooks/{id}`
    */
   retrieve(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Webhook>> {
-    return this.#client.request<T.Webhook>('GET', `/webhooks/${pathSegment(id)}`, { ...options, query: params as Query | undefined });
+    return this.#client.request<T.Webhook>('GET', path`/webhooks/${id}`, { ...options, query: params as Query | undefined });
   }
 
   /**
@@ -1568,7 +1568,7 @@ export class Webhooks {
    * `DELETE /webhooks/{id}`
    */
   del(id: string, params?: Record<string, never>, options?: RequestOptions): Promise<WithResponse<T.Webhook>> {
-    return this.#client.request<T.Webhook>('DELETE', `/webhooks/${pathSegment(id)}`, { ...options, body: params });
+    return this.#client.request<T.Webhook>('DELETE', path`/webhooks/${id}`, { ...options, body: params });
   }
 }
 

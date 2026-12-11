@@ -36,7 +36,8 @@ writeFileSync('dist/cjs/entry.cjs', `'use strict';
 const lib = require('./index.js');
 
 function VentiPay(apiKey, options) {
-  return new lib.VentiPay(apiKey, options);
+  // Built for whoever asked: a class that extends what \`require\` returned gets an instance of its own.
+  return Reflect.construct(lib.VentiPay, [apiKey, options], new.target ?? VentiPay);
 }
 // A client made either way is an instance of what \`require\` returned, as in 1.x.
 VentiPay.prototype = lib.VentiPay.prototype;
@@ -70,10 +71,16 @@ declare namespace VentiPay {
 ${typeAliases().join('\n')}
 }
 
-declare const VentiPay: typeof lib & {
+type Library = typeof lib;
+
+// An interface and not an intersection: \`import * as ventipay\` only keeps the
+// named exports of a type it can list the members of.
+interface Entry extends Library {
   (apiKey: string, options?: lib.ClientOptions): lib.VentiPay;
   new (apiKey: string, options?: lib.ClientOptions): lib.VentiPay;
-};
+}
+
+declare const VentiPay: Entry;
 
 export = VentiPay;
 `);

@@ -37,7 +37,8 @@ export const scriptedFetch = (...answers: Answer[]): { fetch: Fetch; sent: SentR
     if (typeof answer === 'function') {
       return answer(request);
     }
-    const body = answer.body === undefined ? '' : (typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
+    // Nothing at all when the script gives no body: a 204 cannot be built with one, even empty.
+    const body = answer.body === undefined ? null : (typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
     return new Response(body, { status: answer.status ?? 200, headers: answer.headers });
   };
   return { fetch, sent };

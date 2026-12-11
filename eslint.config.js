@@ -55,7 +55,7 @@ export default defineConfig(
   {
     files: ['scripts/**/*.mjs'],
     languageOptions: {
-      globals: { console: 'readonly', process: 'readonly', URL: 'readonly' },
+      globals: { console: 'readonly', Headers: 'readonly', process: 'readonly', Response: 'readonly', URL: 'readonly' },
     },
     rules: { 'no-console': 'off' },
   },

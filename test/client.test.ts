@@ -54,6 +54,14 @@ test('the query string spells lists and nested objects the way the API reads the
   );
 });
 
+test('each object of a list keeps its place in the query, so two of them are not read as one', async () => {
+  const { fetch, sent } = scriptedFetch({ body: {} });
+
+  await client(fetch).request('GET', '/payments', { query: { items: [{ name: 'a', tags: ['x'] }, { name: 'b' }] } });
+
+  assert.equal(decodeURIComponent(new URL(String(sent[0]?.url)).search), '?items[0][name]=a&items[0][tags][]=x&items[1][name]=b');
+});
+
 test('the answer is the parsed object, with the response kept beside it and out of the way', async () => {
   const { fetch } = scriptedFetch({ body: { id: 'cus_1' }, headers: { 'X-Request-Id': 'req_9', 'Idempotent-Replayed': 'true' } });
 
@@ -64,6 +72,30 @@ test('the answer is the parsed object, with the response kept beside it and out 
   assert.equal(customer.lastResponse.status, 200);
   assert.equal(customer.lastResponse.requestId, 'req_9');
   assert.equal(customer.lastResponse.idempotentReplayed, true);
+});
+
+test('a success that is not a JSON object is an error, not an object with nothing in it', async () => {
+  const page = { body: '<html>Sign in</html>', headers: { 'X-Request-Id': 'req_7' } };
+  const { fetch, sent } = scriptedFetch(page, { body: '{"id":"chk_' }, { body: '' }, { body: '"ok"' }, page, { status: 204 });
+  const venti = client(fetch);
+
+  const error = await venti.request('GET', '/checkouts/chk_1').catch((caught: unknown) => caught);
+  assert.ok(error instanceof VentiPayUnknownError);
+  assert.match(error.message, /answered 200 with a body that is not JSON$/);
+  assert.equal(error.status, 200);
+  assert.equal(error.requestId, 'req_7');
+
+  await assert.rejects(venti.request('GET', '/checkouts/chk_1'), VentiPayUnknownError);
+  await assert.rejects(venti.request('GET', '/checkouts/chk_1'), VentiPayUnknownError);
+  await assert.rejects(venti.request('GET', '/checkouts/chk_1'), VentiPayUnknownError);
+  // A write may have run, and is not sent again to find out.
+  await assert.rejects(venti.request('POST', '/checkouts', { body: {} }), /may have been carried out/);
+  assert.equal(sent.length, 5);
+
+  // No content is an answer: there is nothing to parse, and the response is still kept.
+  const nothing = await venti.request('DELETE', '/things/th_1');
+  assert.deepEqual({ ...nothing }, {});
+  assert.equal(nothing.lastResponse.status, 204);
 });
 
 test('a write is sent with an idempotency key, the same one on every attempt; a read has none', async () => {
@@ -182,6 +214,21 @@ test('a header of the caller replaces the one the client sends, however its name
 
   assert.equal(sent[0]?.headers.accept, 'application/problem+json');
   assert.equal(sent[0].headers['x-trace'], 'abc');
+});
+
+test('an idempotency key or a content type the caller wrote as a header is the one sent', async () => {
+  const { fetch, sent } = scriptedFetch({ status: 503, headers: RETRY_NOW }, { body: {} }, { body: {} });
+  const venti = client(fetch);
+
+  await venti.request('POST', '/checkouts', { body: {}, headers: { 'idempotency-key': 'pedido-1042', 'content-type': 'application/json; charset=utf-8' } });
+  assert.deepEqual(sent.map((request) => request.headers['idempotency-key']), ['pedido-1042', 'pedido-1042']);
+  assert.equal(sent[0]?.headers['content-type'], 'application/json; charset=utf-8');
+
+  // The option is the documented way, and wins when both are given.
+  await venti.request('POST', '/checkouts', { body: {}, idempotencyKey: 'pedido-1043', headers: { 'Idempotency-Key': 'pedido-1042' } });
+  assert.equal(sent[2]?.headers['idempotency-key'], 'pedido-1043');
+
+  await assert.rejects(venti.request('POST', '/checkouts', { body: {}, headers: { 'Idempotency-Key': 'k'.repeat(256) } }), /at most 255/);
 });
 
 test('an error carries what the API said and which request it was', async () => {
@@ -408,6 +455,10 @@ test('a mistake in the call is reported as one, at once, and not retried as a ne
   await assert.rejects(venti.request('GET', '/balance', { timeout: 2 ** 31 }), /timeout must be/);
   await assert.rejects(venti.request('GET', '/balance', { body: { a: 1 } }), /GET request cannot carry a body/);
   assert.throws(() => client(fetch, { timeout: -1 }), /timeout must be/);
+  for (const maxRetries of [Number.POSITIVE_INFINITY, Number.NaN, 1.5, -1, '2' as unknown as number]) {
+    assert.throws(() => client(fetch, { maxRetries }), /maxRetries must be/);
+    await assert.rejects(venti.request('GET', '/balance', { maxRetries }), /maxRetries must be/);
+  }
   assert.throws(() => client(fetch, { appInfo: { name: 'plugin ñ' } }), /appInfo.name must be/);
   assert.equal(sent.length, 0);
 });

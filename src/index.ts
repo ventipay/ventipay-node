@@ -51,6 +51,7 @@ export type {
 } from './core/client.ts';
 export { ListPromise } from './core/pagination.ts';
 export type { List, ToArrayOptions } from './core/pagination.ts';
+export type { PathTemplate } from './core/params.ts';
 export type * from './generated/types.ts';
 export { VERSION } from './version.ts';
 export { webhooks };

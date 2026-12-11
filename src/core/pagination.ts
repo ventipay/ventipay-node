@@ -1,5 +1,6 @@
 import type { APIClient, RequestOptions, WithResponse } from './client.ts';
 import { VentiPayError } from './errors.ts';
+import type { PathTemplate } from './params.ts';
 import type { Query } from './query.ts';
 
 /**
@@ -42,12 +43,12 @@ const idOf = (item: unknown): string | undefined => {
 
 export class ListPromise<T> implements PromiseLike<WithResponse<List<T>>>, AsyncIterable<T> {
   readonly #client: APIClient;
-  readonly #path: string;
+  readonly #path: string | PathTemplate;
   readonly #query: Query;
   readonly #options: RequestOptions;
   #first: Promise<WithResponse<List<T>>> | undefined;
 
-  constructor(client: APIClient, path: string, query: Query = {}, options: RequestOptions = {}) {
+  constructor(client: APIClient, path: string | PathTemplate, query: Query = {}, options: RequestOptions = {}) {
     this.#client = client;
     this.#path = path;
     this.#query = query;

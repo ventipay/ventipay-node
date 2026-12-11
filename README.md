@@ -164,9 +164,13 @@ try {
 | `VentiPayChargeError` | Un cargo fue rechazado. `code` trae el motivo. |
 | `VentiPayIdempotencyError` | La clave de idempotencia está en uso por una solicitud que aún no responde. |
 | `VentiPayRateLimitError` | Demasiadas solicitudes en poco tiempo. |
-| `VentiPayUnknownError` | Algo falló en Venti, o la respuesta no es una que la librería conozca. |
+| `VentiPayUnknownError` | Algo falló en Venti, o la respuesta no es JSON. |
 | `VentiPayConnectionError` | No se pudo conectar con la API. `VentiPayTimeoutError` es el caso en que no respondió a tiempo. |
 | `VentiPaySignatureVerificationError` | La firma de un webhook no corresponde a su contenido. |
+
+Una respuesta de error que no trae el formato de la API, como la página de un proxy, se clasifica por su estado HTTP: `401` y `403` como `VentiPayAuthError`, `404` como `VentiPayNotFoundError`, `409` como `VentiPayIdempotencyError`, `429` como `VentiPayRateLimitError`, cualquier otro `4xx` como `VentiPayInvalidError` y el resto como `VentiPayUnknownError`.
+
+`instanceof` compara con las clases del módulo que cargaste. Si en un mismo proceso el paquete se carga con `require` y también con `import`, son dos copias de las clases: en ese caso compara por `error.name`.
 
 Cada error incluye:
 
@@ -234,14 +238,17 @@ La forma de usar los recursos no cambia: `venti.checkouts.create(...)`, `venti.p
 Lo que sí cambia:
 
 - **Node.js 20 o superior.** La 1.x aceptaba Node.js 12.
+- **La API Key se exige al crear el cliente.** `new VentiPay(undefined)` lanza un error de inmediato; la 1.x creaba el cliente igual. Si construyes el cliente al cargar un módulo, la variable de entorno tiene que estar definida en ese momento.
+- **Un método no se puede separar de su recurso.** `const { retrieve } = venti.payments` e `ids.map(venti.payments.retrieve)` funcionaban en la 1.x. Ahora llama al método desde su recurso: `ids.map((id) => venti.payments.retrieve(id))`.
+- **Un ID es un string no vacío.** La 1.x aceptaba un número y, con un ID vacío, consultaba la lista. Ahora la promesa se rechaza sin enviar la solicitud.
 - **Los errores se exportan como clases.** Los que responde la API conservan sus nombres de la 1.x (`VentiPayChargeError`, `VentiPayInvalidError`, ...), así que una comparación por `error.name` sigue funcionando; ahora también puedes usar `instanceof`.
 - **Cuando la API no responde, el error es otro.** Una falla de red es `VentiPayConnectionError` y un tiempo de espera agotado es `VentiPayTimeoutError`. La 1.x entregaba `VentiPayUnknownError` en ambos casos: si comparas por ese nombre para detectar una caída, cambia la comparación. Se agrega también `VentiPaySignatureVerificationError`, para los webhooks.
+- **Un error sin el formato de la API se clasifica por su estado HTTP.** La página `404` de un proxy, por ejemplo, es un `VentiPayNotFoundError`; la 1.x entregaba `VentiPayUnknownError`.
 - **Cada intento espera 60 segundos como máximo.** La 1.x esperaba sin límite. Se cambia con la opción `timeout`, en milisegundos; `0` vuelve a esperar sin límite.
 - **Las escrituras llevan clave de idempotencia, y lo que no alcanzó a ejecutarse se reintenta** hasta 2 veces; una lectura, también ante un error del servidor. Si no quieres reintentos, usa `maxRetries: 0`: la clave se envía igual.
 - **`list` permite recorrer todas las páginas** con `for await`. `await venti.x.list()` sigue devolviendo una página.
-- **Ya no depende de axios.** Usa el `fetch` de Node.js; puedes entregar el tuyo con la opción `fetch`.
-- **`baseUrl` reemplaza a `host`, `port` y `schema`.** Las tres opciones antiguas se siguen aceptando, pero están en desuso.
-- **Los filtros de fecha se envían en formato ISO 8601** cuando entregas un `Date`.
+- **Ya no depende de axios.** Usa el `fetch` de Node.js; puedes entregar el tuyo con la opción `fetch`. axios leía las variables `HTTP_PROXY`, `HTTPS_PROXY` y `NO_PROXY`, y `fetch` no lo hace por defecto: si tu servidor sale por un proxy, entrega un `fetch` configurado para usarlo.
+- **`baseUrl` reemplaza a `host`, `port` y `schema`.** Las tres opciones antiguas se siguen aceptando, pero están en desuso. Sin `port` se usa el puerto del esquema; la 1.x usaba el 443 también con `http:`.
 - **`financial_accounts.repaymentCheckout` y `statements.repaymentCheckout` no existen.** Esas operaciones requieren la sesión del cliente en su billetera Venti, por lo que nunca funcionaron con una API Key.
 
 ## Desarrollo
